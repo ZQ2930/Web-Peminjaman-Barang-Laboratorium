@@ -4,4 +4,14 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    port: 5173,
+    open: false,
+  },
+  preview: {
+    port: 4173,
+  },
+  build: {
+    chunkSizeWarningLimit: 1200,
+  },
 })
