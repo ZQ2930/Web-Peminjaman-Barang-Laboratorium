@@ -10,19 +10,28 @@ body {
 
 /* Navbar */
 .navbar {
+    position: relative;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 15px 30px;
+    justify-content: space-between;
+    padding: 15px 40px;
+    gap: 20px;
     background-color: #222;
     color: white;
-    position: relative;
 }
+
+.navbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
 .logo {
     font-size: 15px;
     font-weight: bold;
 }
 
+/* Hamburger */
 .hamburger {
     display: block;
     background: none;
@@ -32,19 +41,44 @@ body {
     cursor: pointer;
 }
 
+/* Login / Logout */
+.auth-button {
+    background-color: black;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.auth-button:hover {
+    background-color: #444;
+}
+
+/* Navigation Menu */
+.navbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
 /* Navigation Menu */
 .nav-links {
     display: none;
     flex-direction: column;
     list-style: none;
     position: absolute;
-    top: 100%;
-    right: 0;
+    top: calc(100% + 10px);
+    right: 20px;
     width: 280px;
     background-color: #222;
     padding: 20px;
     gap: 20px;
-    z-index: 10;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 1001;
 }
 
 .nav-links.active {
@@ -54,6 +88,7 @@ body {
 .nav-links a {
     text-decoration: none;
     color: white;
+    display: block;
 }
 
 .nav-links a:hover {

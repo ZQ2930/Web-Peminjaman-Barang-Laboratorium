@@ -1,11 +1,11 @@
-import { supabase } from "../supabaseClient";
+import { supabase } from "../lib/supabaseClient";
 
 export default function Login() {
     async function handleGoogleLogin() {
         const { error } = await supabase.auth.signInWithOAuth({
             provider: "google",
             options: {
-                redirectTo: window.location.origin
+                redirectTo: `${window.location.origin}/Home`
             }
         });
 
