@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabaseClient";
-import Navbar from "./common/Navbar";
+import { supabase } from "../../lib/supabaseClient";
+import Navbar from "./Navbar";
 export default function MainLayout({ children }) {
     const navigate = useNavigate();
     async function handleLogout() {
