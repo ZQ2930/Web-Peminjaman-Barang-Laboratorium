@@ -1,6 +1,7 @@
 import Navbar from './components/common/Navbar';
 import Home from './pages/Home';
 import FormPinjamKembali from "./pages/FormPinjamKembali";
+import Contact from './pages/Contact';
 import Upload from './pages/Upload';
 import { useState } from 'react'
 import { BrowserRouter, Routes, Route } from "react-router-dom";
@@ -18,6 +19,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/FormPinjamKembali" element={<FormPinjamKembali />} />
           <Route path="/Upload" element={<Upload />} />
+          <Route path="/Contact" element={<Contact />} />
         </Routes>
       </BrowserRouter>
 
