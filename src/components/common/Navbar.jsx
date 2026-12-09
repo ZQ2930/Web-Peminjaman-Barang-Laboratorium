@@ -36,13 +36,6 @@ export default function Navbar() {
                     ☰
                 </button>
 
-                <button
-                    className="auth-button"
-                    onClick={handleLogout}
-                >
-                    Log Out
-                </button>
-
             </div>
 
             <ul className={`nav-links ${menuOpen ? "active" : ""}`}>
@@ -50,6 +43,7 @@ export default function Navbar() {
                 <li><a href="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</a></li>
                 <li><a href="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</a></li>
                 <li><a href="/Contact" onClick={() => setMenuOpen(false)}>Contact</a></li>
+                <button className="auth-button" onClick={handleLogout}>Log Out</button>
             </ul>
 
         </nav>
