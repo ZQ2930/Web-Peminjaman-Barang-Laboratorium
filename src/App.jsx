@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, } from "react-router-dom";
 import { supabase } from "./lib/supabaseClient";
@@ -7,8 +6,8 @@ import Home from "./pages/Home";
 import FormPinjamKembali from "./pages/FormPinjamKembali";
 import Upload from "./pages/Upload";
 import Contact from "./pages/Contact";
-import MainLayout from "./components/MainLayout";
-import ProtectedRoute from "./components/ProtectedRoute";
+import MainLayout from "./components/common/MainLayout";
+import ProtectedRoute from "./components/common/ProtectedRoute";
 // import heroImg from './assets/hero.png'
 // import reactLogo from './assets/react.svg'
 // import viteLogo from './assets/vite.svg'
