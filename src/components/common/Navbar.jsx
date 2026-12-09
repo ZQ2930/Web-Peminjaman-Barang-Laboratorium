@@ -1,31 +1,17 @@
-import { NavLink, useNavigate } from "react-router-dom";
+
 import { useState } from "react";
-import { supabase } from "../../lib/supabaseClient";
+import { NavLink } from "react-router-dom";
 
-export default function Navbar() {
+export default function Navbar({ onLogout }) {
     const [menuOpen, setMenuOpen] = useState(false);
-    const navigate = useNavigate();
-
-    async function handleLogout() {
-        const { error } = await supabase.auth.signOut();
-
-        if (error) {
-            alert("Logout gagal: " + error.message);
-            return;
-        }
-
-        navigate("/");
-    }
 
     return (
         <nav className="navbar">
-
             <div className="logo">
                 Web Peminjaman Barang Laboratorium Kampus
             </div>
 
             <div className="navbar-actions">
-
                 <button
                     className="hamburger"
                     onClick={() => setMenuOpen(!menuOpen)}
@@ -34,32 +20,53 @@ export default function Navbar() {
                 >
                     ☰
                 </button>
-
             </div>
 
-            
             <ul className={`nav-links ${menuOpen ? "active" : ""}`}>
                 <li>
-                    <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
+                    <NavLink
+                        to="/Home"
+                        end
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        Home
+                    </NavLink>
                 </li>
+
                 <li>
-                    <NavLink to="/login" onClick={() => setMenuOpen(false)}>Login</NavLink>
+                    <NavLink
+                        to="/FormPinjamKembali"
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        Form Peminjaman dan Pengembalian
+                    </NavLink>
                 </li>
+
                 <li>
-                    <NavLink to="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</NavLink>
+                    <NavLink
+                        to="/Upload"
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        Upload Form
+                    </NavLink>
                 </li>
+
                 <li>
-                    <NavLink to="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</NavLink>
+                    <NavLink
+                        to="/Contact"
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        Contact
+                    </NavLink>
                 </li>
-                <li>
-                    <NavLink to="/Contact" onClick={() => setMenuOpen(false)}>Contact</NavLink>
-                </li>
-                <button className="auth-button" onClick={handleLogout}>
+
+                <button
+                    className="auth-button"
+                    onClick={onLogout}
+                >
                     Log Out
                 </button>
             </ul>
-
-
         </nav>
     );
 }
