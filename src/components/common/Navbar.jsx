@@ -23,11 +23,8 @@ export default function Navbar() {
                 <li><a href="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</a></li>
                 <li><a href="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</a></li>
                 <li><a href="/Contact" onClick={() => setMenuOpen(false)}>Contact</a></li>
+                <li><a href="/Login" onClick={() => setMenuOpen(false)}>Login</a></li>
             </ul>
-            <button className="login-btn">
-                Login
-            </button>
-
         </nav>
     );
 }

@@ -13,12 +13,6 @@ dist
 dist-ssr
 coverage
 
-# Environment variables
-.env
-.env.*
-!.env.example
-*.local
-
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -33,3 +27,9 @@ Thumbs.db
 
 # Deployment tooling
 .vercel
+
+# Env files
+.env
+.env.local
+.env.*
+!.env.example
