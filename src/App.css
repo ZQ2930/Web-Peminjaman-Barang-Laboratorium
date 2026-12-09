@@ -158,3 +158,78 @@ body {
 .feature-card p {
     line-height: 1.6;
 }
+
+
+/* FORM PAGE */
+
+.form-container {
+    min-height: 100vh;
+    background-color: #f5f5f5;
+    padding: 50px 20px;
+    text-align: center;
+}
+
+.form-container h1 {
+    color: #263746;
+    margin-bottom: 15px;
+}
+
+.form-description {
+    color: #555;
+    margin-bottom: 40px;
+    line-height: 1.6;
+}
+
+.download-container {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 25px;
+}
+
+.download-card {
+    background-color: white;
+    width: 320px;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.download-card h2 {
+    color: #263746;
+    margin-bottom: 15px;
+}
+
+.download-card p {
+    color: #555;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+.download-button {
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: Arial, sans-serif;
+    display: inline-block;
+    background-color: #263746;
+    color: white;
+    text-decoration: none;
+    padding: 12px 25px;
+    border-radius: 5px;
+    margin-top: auto;
+}
+
+.download-button:hover {
+    background-color: #00bcd4;
+}
+
+@media (max-width: 600px) {
+    .download-card {
+        width: 100%;
+    }
+}

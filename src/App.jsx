@@ -1,5 +1,6 @@
 import Navbar from './components/common/Navbar'
 import Home from './pages/Home'
+import FormPinjamKembali from "./pages/FormPinjamKembali";
 import { useState } from 'react'
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 // import heroImg from './assets/hero.png'
@@ -14,6 +15,7 @@ function App() {
         <Navbar />
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/FormPinjamKembali" element={<FormPinjamKembali />} />
         </Routes>
       </BrowserRouter>
 
