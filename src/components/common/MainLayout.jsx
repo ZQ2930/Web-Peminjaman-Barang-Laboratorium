@@ -1,17 +1,16 @@
 import { useNavigate } from "react-router-dom";
-import { logOut } from "../services/authService";
-import Navbar from "./common/Navbar";
+import { supabase } from "../../lib/supabaseClient";
+import Navbar from "./Navbar";
 export default function MainLayout({ children }) {
     const navigate = useNavigate();
-    const handleLogout = async () => {
-        try {
-            await logOut();
-            navigate("/login");
-        } catch (error) {
-            console.error(error);
-            alert("Gagal keluar aplikasi.");
+    async function handleLogout() {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+            alert("Logout gagal: " + error.message);
+            return;
         }
-    };
+        navigate("/login");
+    }
     return (
         <>
             <Navbar onLogout={handleLogout} />
