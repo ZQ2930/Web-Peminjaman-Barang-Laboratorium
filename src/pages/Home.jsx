@@ -3,7 +3,6 @@ export default function Home() {
     return (
         <div className="home-container">
 
-            {/* Welcome Section */}
             <section className="hero">
                 <h1>
                     Selamat Datang di Sistem
@@ -20,7 +19,6 @@ export default function Home() {
                 </a>
             </section>
 
-            {/* Introduction */}
             <section className="intro">
                 <h2>Tentang Sistem</h2>
                 <p>
@@ -31,8 +29,7 @@ export default function Home() {
                 </p>
             </section>
 
-            
-            {/* Daftar Barang */}
+
             <section className="features">
                 <h2>Daftar Barang Laboratorium</h2>
                 <div className="feature-container">
