@@ -1,25 +1,11 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useState } from "react";
-import { supabase } from "../../lib/supabaseClient";
 
 export default function Navbar() {
     const [menuOpen, setMenuOpen] = useState(false);
-    const navigate = useNavigate();
-
-    async function handleLogout() {
-        const { error } = await supabase.auth.signOut();
-
-        if (error) {
-            alert("Logout gagal: " + error.message);
-            return;
-        }
-
-        navigate("/");
-    }
 
     return (
         <nav className="navbar">
-
             <div className="logo">
                 Web Peminjaman Barang Laboratorium Kampus
             </div>
