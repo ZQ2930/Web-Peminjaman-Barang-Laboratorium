@@ -1,3 +1,4 @@
+
 import { supabase } from "../lib/supabaseClient";
 
 export default function Login() {
@@ -5,8 +6,8 @@ export default function Login() {
         const { error } = await supabase.auth.signInWithOAuth({
             provider: "google",
             options: {
-            redirectTo: `${window.location.origin}/Home`
-        }
+                redirectTo: `${window.location.origin}/`
+            }
         });
 
         if (error) {
@@ -18,7 +19,7 @@ export default function Login() {
         <div className="login-container">
             <div className="login-card">
                 <h1>Login</h1>
-                <p> Selamat datang di Sistem Peminjaman Barang Laboratorium. </p>
+                <p>Selamat datang di Sistem Peminjaman Barang Laboratorium.</p>
                 <button className="google-login-button" onClick={handleGoogleLogin}>
                     Masuk dengan Google
                 </button>

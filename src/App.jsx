@@ -9,25 +9,22 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 // import reactLogo from './assets/react.svg'
 // import viteLogo from './assets/vite.svg'
 import './App.css'
-
 function App() {
   return (
     <>
       <BrowserRouter>
         <Navbar />
         <Routes>
-          <Route path="/" element={<Login />} />
-          <Route path="/Home" element={<Home />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
           <Route path="/FormPinjamKembali" element={<FormPinjamKembali />} />
           <Route path="/Upload" element={<Upload />} />
           <Route path="/Contact" element={<Contact />} />
         </Routes>
       </BrowserRouter>
-
-
-
     </>
   )
 }
 
 export default App
+
