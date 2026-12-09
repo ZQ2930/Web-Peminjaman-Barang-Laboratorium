@@ -1,4 +1,4 @@
-
+import { NavLink, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabaseClient";
@@ -38,14 +38,28 @@ export default function Navbar() {
 
             </div>
 
+            
             <ul className={`nav-links ${menuOpen ? "active" : ""}`}>
-                <li><a href="/" onClick={() => setMenuOpen(false)}>Home</a></li>
-                <li><a href="/login" onClick={() => setMenuOpen(false)}>Login</a></li>
-                <li><a href="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</a></li>
-                <li><a href="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</a></li>
-                <li><a href="/Contact" onClick={() => setMenuOpen(false)}>Contact</a></li>
-                <button className="auth-button" onClick={handleLogout}>Log Out</button>
+                <li>
+                    <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
+                </li>
+                <li>
+                    <NavLink to="/login" onClick={() => setMenuOpen(false)}>Login</NavLink>
+                </li>
+                <li>
+                    <NavLink to="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</NavLink>
+                </li>
+                <li>
+                    <NavLink to="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</NavLink>
+                </li>
+                <li>
+                    <NavLink to="/Contact" onClick={() => setMenuOpen(false)}>Contact</NavLink>
+                </li>
+                <button className="auth-button" onClick={handleLogout}>
+                    Log Out
+                </button>
             </ul>
+
 
         </nav>
     );
