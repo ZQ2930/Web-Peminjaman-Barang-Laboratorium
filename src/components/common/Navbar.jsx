@@ -25,41 +25,17 @@ export default function Navbar() {
             </div>
 
             <div className="navbar-actions">
-
-                <button
-                    className="hamburger"
-                    onClick={() => setMenuOpen(!menuOpen)}
-                    aria-label="Toggle navigation menu"
-                    aria-expanded={menuOpen}
-                >
+                <button className="hamburger" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation menu" aria-expanded={menuOpen}>
                     ☰
                 </button>
-
             </div>
-
-            
             <ul className={`nav-links ${menuOpen ? "active" : ""}`}>
-                <li>
-                    <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
-                </li>
-                <li>
-                    <NavLink to="/login" onClick={() => setMenuOpen(false)}>Login</NavLink>
-                </li>
-                <li>
-                    <NavLink to="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</NavLink>
-                </li>
-                <li>
-                    <NavLink to="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</NavLink>
-                </li>
-                <li>
-                    <NavLink to="/Contact" onClick={() => setMenuOpen(false)}>Contact</NavLink>
-                </li>
-                <button className="auth-button" onClick={handleLogout}>
-                    Log Out
-                </button>
+                <li><NavLink to="/Home" end onClick={() => setMenuOpen(false)}>Home</NavLink></li>
+                <li><NavLink to="/FormPinjamKembali" onClick={() => setMenuOpen(false)}>Form Peminjaman dan Pengembalian</NavLink></li>
+                <li><NavLink to="/Upload" onClick={() => setMenuOpen(false)}>Upload Form</NavLink></li>
+                <li><NavLink to="/Contact" onClick={() => setMenuOpen(false)}>Contact</NavLink></li>
+                <button className="auth-button" onClick={handleLogout}>Log Out</button>
             </ul>
-
-
         </nav>
     );
 }
