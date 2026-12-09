@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 export default function Navbar({ onLogout }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const closeMenu = () => setMenuOpen(false);
     return (
         <nav className="navbar">
-        <div className="logo">Web Peminjaman Barang Laboratorium Kampus</div>
+        <Link className="logo" to="/Home" onClick={closeMenu}>
+            Web Peminjaman Barang Laboratorium Kampus
+        </Link>
         <div className="navbar-actions">
             <button
             className="hamburger"
