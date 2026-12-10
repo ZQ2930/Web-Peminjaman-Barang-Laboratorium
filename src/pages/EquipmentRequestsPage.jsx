@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { useAuth } from "../context/AuthContext";
 import { compressProofImages } from "../utils/imageCompressor";
+import { downloadPdfBlob, generateRequestPdf } from "../utils/requestPdfGenerator";
 
 export default function EquipmentRequestsPage() {
+    const { profile } = useAuth();
     const [mode, setMode] = useState("borrow_equipment");
     const [inventory, setInventory] = useState([]);
     const [loans, setLoans] = useState([]);
@@ -46,6 +49,70 @@ export default function EquipmentRequestsPage() {
         ));
     }
 
+    function getRequestItems() {
+        return mode === "borrow_equipment"
+            ? items.map((item) => ({
+                equipment_id: Number(item.equipment_id),
+                name: inventory.find((equipment) => String(equipment.id) === String(item.equipment_id))?.name,
+                quantity: Number(item.quantity)
+            }))
+            : selectedLoans.map((loanId) => {
+                const loan = loans.find((entry) => String(entry.id) === String(loanId));
+                const equipment = inventory.find((entry) => entry.id === loan?.equipment_id);
+                return {
+                    loan_id: Number(loanId),
+                    equipment_id: loan?.equipment_id,
+                    name: equipment?.name,
+                    quantity: loan?.quantity
+                };
+            });
+    }
+
+    function getRequestPdfData(requestItems, status = "Draf") {
+        return {
+            full_name: profile?.full_name,
+            email: profile?.email,
+            identifier: profile?.identifier,
+            phone: profile?.phone,
+            department: profile?.department,
+            requested_for: date,
+            purpose,
+            items: requestItems,
+            status
+        };
+    }
+
+    function validateRequest(requestItems) {
+        if (!purpose.trim() || !requestItems.length || requestItems.some((item) =>
+            !item.equipment_id || !Number.isInteger(item.quantity) || item.quantity < 1
+        )) {
+            alert("Lengkapi tujuan dan pilih peralatan yang valid.");
+            return false;
+        }
+
+        if (photos.length === 0) {
+            alert("Unggah minimal satu foto bukti.");
+            return false;
+        }
+        if (processingPhotos || compressedPhotos.length !== photos.length) {
+            alert("Mohon tunggu hingga foto selesai diproses.");
+            return false;
+        }
+        return true;
+    }
+
+    async function downloadDraftPdf() {
+        const requestItems = getRequestItems();
+        if (!validateRequest(requestItems)) return;
+        try {
+            const pdf = await generateRequestPdf(mode, getRequestPdfData(requestItems), compressedPhotos);
+            downloadPdfBlob(pdf.blob, pdf.fileName);
+        } catch (error) {
+            console.error("PDF draf gagal dibuat:", error);
+            alert("PDF gagal dibuat: " + error.message);
+        }
+    }
+
     async function handlePhotos(event) {
         const files = Array.from(event.target.files || []);
         if (files.length > 4) {
@@ -71,45 +138,33 @@ export default function EquipmentRequestsPage() {
 
     async function submitRequest(event) {
         event.preventDefault();
-        const requestItems = mode === "borrow_equipment"
-            ? items.map((item) => ({
-                equipment_id: Number(item.equipment_id),
-                name: inventory.find((equipment) => String(equipment.id) === String(item.equipment_id))?.name,
-                quantity: Number(item.quantity)
-            }))
-            : selectedLoans.map((loanId) => {
-                const loan = loans.find((entry) => String(entry.id) === String(loanId));
-                const equipment = inventory.find((entry) => entry.id === loan?.equipment_id);
-                return {
-                    loan_id: Number(loanId),
-                    equipment_id: loan?.equipment_id,
-                    name: equipment?.name,
-                    quantity: loan?.quantity
-                };
-            });
-
-        if (!purpose.trim() || !requestItems.length || requestItems.some((item) => !item.equipment_id || item.quantity < 1)) {
-            alert("Lengkapi tujuan dan pilih peralatan yang valid.");
-            return;
-        }
-
-        if (photos.length === 0) {
-            alert("Unggah minimal satu foto bukti.");
-            return;
-        }
-        if (processingPhotos || compressedPhotos.length !== photos.length) {
-            alert("Mohon tunggu hingga foto selesai diproses.");
-            return;
-        }
+        const requestItems = getRequestItems();
+        if (!validateRequest(requestItems)) return;
 
         setSubmitting(true);
         const uploadedPaths = [];
+        const photoPaths = [];
         try {
             const { data: { user }, error: userError } = await supabase.auth.getUser();
             if (userError) throw userError;
             if (!user) throw new Error("Silakan login terlebih dahulu.");
 
             const uploadId = crypto.randomUUID();
+            const requestPdf = await generateRequestPdf(
+                mode,
+                getRequestPdfData(requestItems, "Menunggu Asisten Lab"),
+                compressedPhotos
+            );
+            const pdfPath = `${user.id}/requests/${uploadId}.pdf`;
+            const { error: pdfError } = await supabase.storage
+                .from("lab-documents")
+                .upload(pdfPath, requestPdf.blob, {
+                    contentType: "application/pdf",
+                    upsert: false
+                });
+            if (pdfError) throw pdfError;
+            uploadedPaths.push(pdfPath);
+
             for (let index = 0; index < compressedPhotos.length; index += 1) {
                 const path = `${user.id}/requests/${uploadId}_foto_${index + 1}.jpg`;
                 const { error: uploadError } = await supabase.storage
@@ -120,6 +175,7 @@ export default function EquipmentRequestsPage() {
                     });
                 if (uploadError) throw uploadError;
                 uploadedPaths.push(path);
+                photoPaths.push(path);
             }
 
             const { error } = await supabase.rpc("create_lab_request", {
@@ -130,7 +186,8 @@ export default function EquipmentRequestsPage() {
                 p_ends_at: null,
                 p_purpose: purpose.trim(),
                 p_items: requestItems,
-                p_photo_paths: uploadedPaths
+                p_photo_paths: photoPaths,
+                p_pdf_path: pdfPath
             });
             if (error) throw error;
 
@@ -141,7 +198,7 @@ export default function EquipmentRequestsPage() {
             setPhotos([]);
             setCompressedPhotos([]);
             if (photoInputRef.current) photoInputRef.current.value = "";
-            alert("Permintaan dan foto bukti dikirim. Status awal: Menunggu Asisten Lab.");
+            alert("Permintaan, foto bukti, dan PDF berhasil dikirim. PDF dapat diunduh kembali dari halaman Permintaan Saya.");
             const { data } = await supabase.rpc("get_available_equipment");
             if (data) setInventory(data);
         } catch (error) {
@@ -245,9 +302,19 @@ export default function EquipmentRequestsPage() {
                             </p>
                         )}
                     </div>
-                    <button className="download-button mt-4" disabled={submitting || processingPhotos}>
-                        {submitting ? "Mengirim..." : "Kirim Permintaan"}
-                    </button>
+                    <div className="form-actions">
+                        <button
+                            className="download-button"
+                            type="button"
+                            onClick={downloadDraftPdf}
+                            disabled={submitting || processingPhotos}
+                        >
+                            Unduh PDF Draf
+                        </button>
+                        <button className="upload-button" type="submit" disabled={submitting || processingPhotos}>
+                            {submitting ? "Mengirim..." : "Kirim Permintaan"}
+                        </button>
+                    </div>
                 </form>
             )}
         </div>

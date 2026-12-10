@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
+import {
+    downloadPdfBlob,
+    downloadStoredPdf,
+    generateRequestPdf
+} from "../utils/requestPdfGenerator";
 
 const requestLabels = {
     borrow_equipment: "Peminjaman alat",
@@ -53,7 +58,7 @@ export default function RequestsPage() {
     const loadRequests = useCallback(async (isActive = () => true) => {
         const { data, error } = await supabase
             .from("lab_requests")
-            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, photo_paths, status, assistant_note, kakprodi_note, created_at")
+            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, photo_paths, pdf_path, status, assistant_note, kakprodi_note, created_at")
             .order("created_at", { ascending: false });
 
         if (!isActive()) return;
@@ -70,7 +75,7 @@ export default function RequestsPage() {
         if (userIds.length) {
             const { data: profiles, error: profileError } = await supabase
                 .from("profiles")
-                .select("id, full_name, email, role")
+                .select("id, full_name, email, role, identifier, phone, department")
                 .in("id", userIds);
             if (profileError) {
                 console.error("Gagal memuat pemohon:", profileError);
@@ -128,6 +133,30 @@ export default function RequestsPage() {
             alert("Gagal membatalkan: " + error.message);
         } else {
             await loadRequests();
+        }
+    }
+
+    async function downloadRequestPdf(request) {
+        const fileName = `Permintaan_${request.id}.pdf`;
+        try {
+            if (request.pdf_path) {
+                await downloadStoredPdf(supabase.storage, request.pdf_path, fileName);
+                return;
+            }
+            const pdf = await generateRequestPdf(request.request_type, {
+                ...request,
+                full_name: request.requester?.full_name,
+                email: request.requester?.email,
+                identifier: request.requester?.identifier,
+                phone: request.requester?.phone,
+                department: request.requester?.department,
+                room_name: request.items?.[0]?.name,
+                status: statusLabels[request.status] || request.status
+            });
+            downloadPdfBlob(pdf.blob, fileName);
+        } catch (error) {
+            console.error("Unduh PDF permintaan gagal:", error);
+            alert("PDF gagal diunduh: " + error.message);
         }
     }
 
@@ -197,6 +226,13 @@ export default function RequestsPage() {
                                         )}
                                     </div>
                                 )}
+                                <button
+                                    className="download-button mb-3"
+                                    type="button"
+                                    onClick={() => downloadRequestPdf(request)}
+                                >
+                                    Unduh PDF
+                                </button>
                                 {request.assistant_note && <p><strong>Catatan Asisten Lab:</strong> {request.assistant_note}</p>}
                                 {request.kakprodi_note && <p><strong>Catatan Kakprodi:</strong> {request.kakprodi_note}</p>}
                                 {canReview && (

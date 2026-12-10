@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { useAuth } from "../context/AuthContext";
+import { downloadPdfBlob, generateRequestPdf } from "../utils/requestPdfGenerator";
 
 const timeSlots = [
     ["08:00", "09:00"],
@@ -28,6 +30,7 @@ function todayForInput() {
 }
 
 export default function RoomBookingPage() {
+    const { profile } = useAuth();
     const [rooms, setRooms] = useState([]);
     const [bookings, setBookings] = useState([]);
     const [selectedRoomId, setSelectedRoomId] = useState("");
@@ -127,19 +130,70 @@ export default function RoomBookingPage() {
         return startTime < opening || endTime > closing;
     }
 
-    async function handleBooking(event) {
-        event.preventDefault();
+    function getBookingPdfData(status = "Draf") {
+        return {
+            full_name: profile?.full_name,
+            email: profile?.email,
+            identifier: profile?.identifier,
+            phone: profile?.phone,
+            department: profile?.department,
+            requested_for: selectedDate,
+            purpose,
+            room_name: selectedRoom?.name,
+            room_location: selectedRoom?.location,
+            time: selectedSlot.replace("-", " - "),
+            status
+        };
+    }
+
+    function validateBooking() {
         if (!selectedRoomId || !selectedSlot || !purpose.trim()) {
             alert("Pilih ruangan, waktu, dan isi tujuan pemakaian.");
-            return;
+            return false;
         }
+        return true;
+    }
+
+    async function downloadDraftPdf() {
+        if (!validateBooking()) return;
+        try {
+            const pdf = await generateRequestPdf("room_booking", getBookingPdfData());
+            downloadPdfBlob(pdf.blob, pdf.fileName);
+        } catch (error) {
+            console.error("PDF booking gagal dibuat:", error);
+            alert("PDF gagal dibuat: " + error.message);
+        }
+    }
+
+    async function handleBooking(event) {
+        event.preventDefault();
+        if (!validateBooking()) return;
 
         const [startTime, endTime] = selectedSlot.split("-");
         const startsAt = new Date(`${selectedDate}T${startTime}:00`).toISOString();
         const endsAt = new Date(`${selectedDate}T${endTime}:00`).toISOString();
         setSubmitting(true);
+        const uploadedPaths = [];
 
         try {
+            const { data: { user }, error: userError } = await supabase.auth.getUser();
+            if (userError) throw userError;
+            if (!user) throw new Error("Silakan login terlebih dahulu.");
+
+            const pdf = await generateRequestPdf(
+                "room_booking",
+                getBookingPdfData("Menunggu Asisten Lab")
+            );
+            const pdfPath = `${user.id}/requests/${crypto.randomUUID()}.pdf`;
+            const { error: uploadError } = await supabase.storage
+                .from("lab-documents")
+                .upload(pdfPath, pdf.blob, {
+                    contentType: "application/pdf",
+                    upsert: false
+                });
+            if (uploadError) throw uploadError;
+            uploadedPaths.push(pdfPath);
+
             const { error } = await supabase.rpc("create_lab_request", {
                 p_request_type: "room_booking",
                 p_room_id: Number(selectedRoomId),
@@ -148,15 +202,25 @@ export default function RoomBookingPage() {
                 p_ends_at: endsAt,
                 p_purpose: purpose.trim(),
                 p_items: [],
-                p_photo_paths: []
+                p_photo_paths: [],
+                p_pdf_path: pdfPath
             });
             if (error) throw error;
+            uploadedPaths.length = 0;
             setPurpose("");
             setSelectedSlot("");
             await loadBookings();
-            alert("Permintaan booking dikirim dan menunggu review Asisten Lab.");
+            alert("Permintaan booking dan PDF berhasil dikirim. PDF dapat diunduh kembali dari halaman Permintaan Saya.");
         } catch (error) {
             console.error("Booking ruangan gagal:", error);
+            if (uploadedPaths.length) {
+                const { error: cleanupError } = await supabase.storage
+                    .from("lab-documents")
+                    .remove(uploadedPaths);
+                if (cleanupError) {
+                    console.error("Gagal membersihkan PDF booking yang belum tersimpan:", cleanupError);
+                }
+            }
             alert("Booking gagal: " + error.message);
             await loadBookings();
         } finally {
@@ -273,9 +337,19 @@ export default function RoomBookingPage() {
                             />
                         </label>
 
-                        <button className="download-button mt-4" type="submit" disabled={submitting || !selectedSlot}>
-                            {submitting ? "Menyimpan..." : "Booking Ruangan"}
-                        </button>
+                        <div className="form-actions">
+                            <button
+                                className="download-button"
+                                type="button"
+                                onClick={downloadDraftPdf}
+                                disabled={submitting}
+                            >
+                                Unduh PDF Draf
+                            </button>
+                            <button className="upload-button" type="submit" disabled={submitting || !selectedSlot}>
+                                {submitting ? "Menyimpan..." : "Booking Ruangan"}
+                            </button>
+                        </div>
                     </form>
 
                     <aside className="generated-form-card booking-summary">
