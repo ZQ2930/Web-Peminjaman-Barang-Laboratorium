@@ -20,3 +20,11 @@ npm run build
 npm run lint
 npm run preview
 ```
+
+## Aplikasi PWA
+
+Setelah aplikasi di-deploy melalui HTTPS, buka situs di browser yang mendukung PWA
+dan pilih **Install app** atau **Add to Home Screen**. PWA menyimpan app shell
+dan aset statis agar antarmuka dapat dibuka kembali saat offline. Permintaan,
+autentikasi, dan data Supabase tetap memerlukan koneksi internet; data privat
+tidak disimpan di cache service worker.
