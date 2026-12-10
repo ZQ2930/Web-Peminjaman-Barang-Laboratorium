@@ -151,7 +151,13 @@ export default function AdminUsersPage() {
                                                         approveUser(user, role);
                                                     }}
                                                 >
-                                                    {savingId === user.id ? "Menyimpan..." : "Validasi"}
+                                                    {savingId === user.id
+                                                        ? "Menyimpan..."
+                                                        : user.status === "approved"
+                                                            ? "Simpan role"
+                                                            : user.status === "rejected"
+                                                                ? "Validasi kembali"
+                                                                : "Validasi"}
                                                 </button>
                                                 {user.status === "pending" && (
                                                     <button
