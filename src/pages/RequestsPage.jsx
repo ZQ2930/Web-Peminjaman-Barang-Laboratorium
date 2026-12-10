@@ -143,7 +143,7 @@ export default function RequestsPage() {
     async function cancelRequest(request) {
         const isAdmin = role === "Admin";
         const prompt = isAdmin
-            ? "Batalkan permintaan ini sekarang? Tindakan Admin langsung membatalkan permintaan yang masih menunggu."
+            ? "Batalkan permintaan ini sekarang? Tindakan Admin langsung membatalkan permintaan yang masih menunggu atau booking ruangan yang sudah disetujui."
             : "Ajukan pembatalan? Booking/peminjaman tetap aktif sampai Asisten Lab dan Kakprodi menyetujui.";
         if (!window.confirm(prompt)) return;
 
@@ -228,7 +228,7 @@ export default function RequestsPage() {
                         ? "Log Permintaan"
                         : "Permintaan Saya"}</h1>
             <p className="form-description">
-                Status permintaan diperbarui langsung saat ada proses review. Pembatalan permintaan yang masih menunggu harus disetujui Asisten Lab dan Kakprodi.
+                Status permintaan diperbarui langsung saat ada proses review. Pembatalan harus disetujui Asisten Lab dan Kakprodi.
             </p>
             {loading ? <p>Memuat permintaan...</p> : visibleRequests.length === 0 ? (
                 <div className="generated-form-card"><p>Tidak ada permintaan untuk ditampilkan.</p></div>
@@ -247,8 +247,13 @@ export default function RequestsPage() {
                             && request.user_id !== session?.user?.id
                             && !request.kakprodi_cancel_decision;
                         const canReviewCancellation = canAssistantReviewCancellation || canKakprodiReviewCancellation;
-                        const cancellationTarget = ["borrow_equipment", "room_booking"].includes(request.request_type)
-                            && ["waiting_assistant", "waiting_kakprodi"].includes(request.status);
+                        const cancellationTarget = (
+                            request.request_type === "borrow_equipment"
+                            && ["waiting_assistant", "waiting_kakprodi"].includes(request.status)
+                        ) || (
+                            request.request_type === "room_booking"
+                            && ["waiting_assistant", "waiting_kakprodi", "approved"].includes(request.status)
+                        );
                         const canAssistantReview = !isMineView
                             && !cancellationPending
                             && (role === "Assistant Lab" || role === "Admin")
