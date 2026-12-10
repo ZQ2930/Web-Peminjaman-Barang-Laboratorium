@@ -15,6 +15,26 @@ export default function Navbar({ onLogout }) {
     const initials = username.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
     const [unavailableAvatarUrl, setUnavailableAvatarUrl] = useState(null);
     const closeMenu = () => setMenuOpen(false);
+    const renderUserIdentity = () => (
+        <div className="navbar-user" aria-label={`Logged in as ${profile?.role || "Pengguna"}, ${username}`}>
+            {avatarUrl && unavailableAvatarUrl !== avatarUrl ? (
+                <img
+                    className="navbar-avatar"
+                    src={avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setUnavailableAvatarUrl(avatarUrl)}
+                />
+            ) : (
+                <span className="navbar-avatar-fallback" aria-hidden="true">{initials}</span>
+            )}
+            <span className="navbar-user-copy">
+                <small>Logged in as</small>
+                <strong>{profile?.role || "Pengguna"}</strong>
+                <span>{username}</span>
+            </span>
+        </div>
+    );
 
     useEffect(() => {
         if (!menuOpen) return undefined;
@@ -51,6 +71,10 @@ export default function Navbar({ onLogout }) {
                 >
                     <span className="navbar-toggler-icon"></span>
                 </button>
+                <div className="navbar-account-controls">
+                    {renderUserIdentity()}
+                    <button className="auth-button navbar-logout" type="button" onClick={onLogout}>Keluar</button>
+                </div>
                 <div
                     className={`collapse navbar-collapse navbar-menu ${menuOpen ? "show" : ""}`}
                     id="primary-navigation-menu"
@@ -71,27 +95,8 @@ export default function Navbar({ onLogout }) {
                         {profile?.role === "Admin" && (
                             <li className="nav-item"><NavLink className="nav-link" to="/Admin/Users" onClick={closeMenu}>Validasi Pengguna</NavLink></li>
                         )}
-                        <li className="nav-item">
-                            <div className="navbar-user" aria-label={`Logged in as ${profile?.role || "Pengguna"}, ${username}`}>
-                                {avatarUrl && unavailableAvatarUrl !== avatarUrl ? (
-                                    <img
-                                        className="navbar-avatar"
-                                        src={avatarUrl}
-                                        alt=""
-                                        referrerPolicy="no-referrer"
-                                        onError={() => setUnavailableAvatarUrl(avatarUrl)}
-                                    />
-                                ) : (
-                                    <span className="navbar-avatar-fallback" aria-hidden="true">{initials}</span>
-                                )}
-                                <span className="navbar-user-copy">
-                                    <small>Logged in as</small>
-                                    <strong>{profile?.role || "Pengguna"}</strong>
-                                    <span>{username}</span>
-                                </span>
-                            </div>
-                        </li>
-                        <li className="nav-item">
+                        <li className="nav-item navbar-menu-account">
+                            {renderUserIdentity()}
                             <button className="auth-button navbar-logout" type="button" onClick={onLogout}>Keluar</button>
                         </li>
                     </ul>

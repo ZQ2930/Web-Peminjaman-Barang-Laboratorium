@@ -157,7 +157,12 @@ export default function RequestsPage() {
             await loadRequests();
         } catch (error) {
             console.error("Pembatalan permintaan gagal:", error);
-            alert("Pembatalan gagal: " + error.message);
+            const missingRpc = error.code === "PGRST202"
+                || error.code === "42883"
+                || /function .* does not exist|could not find the function/i.test(error.message);
+            alert(missingRpc
+                ? "Fitur pembatalan belum tersedia di database. Jalankan SQL migrasi pembatalan di Supabase, lalu coba lagi."
+                : "Pembatalan gagal: " + error.message);
         } finally {
             setBusyId(null);
         }

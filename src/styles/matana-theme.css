@@ -32,6 +32,40 @@ body {
     padding: 10px 24px;
 }
 
+.navbar-brand {
+    margin-right: auto;
+}
+
+.navbar-account-controls {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 8px;
+    margin-left: 12px;
+}
+
+.navbar-account-controls .navbar-user {
+    padding: 2px 4px;
+}
+
+.navbar-account-controls .navbar-avatar,
+.navbar-account-controls .navbar-avatar-fallback {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+}
+
+.navbar-account-controls .navbar-user-copy {
+    max-width: 150px;
+}
+
+.navbar-menu-account {
+    display: none;
+    margin-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    padding-top: 8px;
+}
+
 .navbar-brand,
 .logo {
     color: #fff;
@@ -146,12 +180,6 @@ body {
     background: rgba(255, 255, 255, 0.08);
 }
 
-.navbar-menu .navbar-user {
-    margin-top: 6px;
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
-    padding: 10px 8px 8px;
-}
-
 .navbar-menu .navbar-avatar,
 .navbar-menu .navbar-avatar-fallback {
     flex-basis: 34px;
@@ -163,6 +191,16 @@ body {
     width: 100%;
     margin-top: 4px;
     padding: 8px 12px;
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+    .navbar-account-controls {
+        display: none;
+    }
+
+    .navbar-menu-account {
+        display: block;
+    }
 }
 
 .nav-links {
