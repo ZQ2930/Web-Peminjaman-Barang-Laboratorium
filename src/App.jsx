@@ -35,6 +35,7 @@ function AppContent() {
                 <Route path="/RoomBooking" element={<RoomBookingPage />} />
                 <Route path="/FormPinjamKembali" element={<EquipmentRequestsPage />} />
                 <Route path="/Requests" element={<RequestsPage />} />
+                <Route path="/MyRequests" element={<RequestsPage />} />
                 <Route path="/DamageReport" element={<DamageReportsPage />} />
                 <Route path="/Upload" element={<Navigate to="/FormPinjamKembali" replace />} />
                 <Route path="/Contact" element={<GuidelinesPage />} />

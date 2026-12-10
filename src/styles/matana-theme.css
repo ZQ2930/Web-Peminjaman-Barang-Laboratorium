@@ -19,12 +19,16 @@ body {
 }
 
 .navbar {
+    position: relative;
+    z-index: 1030;
     min-height: 76px;
     background: var(--matana-blue) !important;
     box-shadow: 0 4px 18px rgba(16, 29, 56, 0.18);
 }
 
 .navbar .container-fluid {
+    display: flex;
+    flex-wrap: nowrap;
     padding: 10px 24px;
 }
 
@@ -102,10 +106,63 @@ body {
 
 .navbar-toggler {
     border-color: rgba(255, 255, 255, 0.55);
+    padding: 6px 9px;
+    flex: 0 0 auto;
 }
 
 .navbar-toggler-icon {
     filter: invert(1) brightness(2);
+}
+
+.navbar-menu {
+    position: absolute;
+    top: calc(100% - 1px);
+    right: 12px;
+    width: min(310px, calc(100vw - 24px));
+    max-height: min(72vh, 560px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    background: var(--matana-blue);
+    box-shadow: 0 14px 32px rgba(16, 29, 56, 0.28);
+    padding: 8px;
+    scrollbar-color: rgba(255, 255, 255, 0.38) transparent;
+    scrollbar-width: thin;
+}
+
+.navbar-menu .navbar-nav,
+.navbar-menu .nav-item {
+    width: 100%;
+}
+
+.navbar-menu .nav-link {
+    border-radius: 7px;
+    padding: 9px 10px;
+}
+
+.navbar-menu .nav-link:hover,
+.navbar-menu .nav-link.active {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.navbar-menu .navbar-user {
+    margin-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 10px 8px 8px;
+}
+
+.navbar-menu .navbar-avatar,
+.navbar-menu .navbar-avatar-fallback {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+}
+
+.navbar-menu .navbar-logout {
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px 12px;
 }
 
 .nav-links {

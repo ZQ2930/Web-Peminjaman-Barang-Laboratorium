@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -35,11 +36,13 @@ const cancellationDecisionLabels = {
 
 export default function RequestsPage() {
     const { session, profile } = useAuth();
+    const location = useLocation();
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [busyId, setBusyId] = useState(null);
     const [notes, setNotes] = useState({});
     const role = profile?.role;
+    const isMineView = location.pathname === "/MyRequests";
 
     const addPhotoUrls = useCallback(async (requestRows) => {
         return Promise.all(requestRows.map(async (request) => {
@@ -203,6 +206,7 @@ export default function RequestsPage() {
     }
 
     const visibleRequests = requests.filter((request) => {
+        if (isMineView) return request.user_id === session?.user?.id;
         if (role === "Assistant Lab") return request.status === "waiting_assistant" || request.cancellation_status === "requested" || request.user_id === session?.user?.id;
         if (role === "Kakprodi") return request.status === "waiting_kakprodi" || request.cancellation_status === "requested" || request.user_id === session?.user?.id;
         if (role === "Admin" || role === "Dekan") return true;
@@ -211,7 +215,13 @@ export default function RequestsPage() {
 
     return (
         <div className="form-container">
-            <h1>{role === "Assistant Lab" || role === "Kakprodi" ? "Review Permintaan" : role === "Dekan" || role === "Admin" ? "Log Permintaan" : "Permintaan Saya"}</h1>
+            <h1>{isMineView
+                ? "Permintaan Saya"
+                : role === "Assistant Lab" || role === "Kakprodi"
+                    ? "Review Permintaan"
+                    : role === "Dekan" || role === "Admin"
+                        ? "Log Permintaan"
+                        : "Permintaan Saya"}</h1>
             <p className="form-description">
                 Status permintaan diperbarui langsung saat ada proses review. Pembatalan permintaan yang masih menunggu harus disetujui Asisten Lab dan Kakprodi.
             </p>
@@ -221,21 +231,25 @@ export default function RequestsPage() {
                 <div className="request-list">
                     {visibleRequests.map((request) => {
                         const cancellationPending = request.cancellation_status === "requested";
-                        const canAssistantReviewCancellation = role === "Assistant Lab"
+                        const canAssistantReviewCancellation = !isMineView
+                            && role === "Assistant Lab"
                             && cancellationPending
                             && request.user_id !== session?.user?.id
                             && !request.assistant_cancel_decision;
-                        const canKakprodiReviewCancellation = role === "Kakprodi"
+                        const canKakprodiReviewCancellation = !isMineView
+                            && role === "Kakprodi"
                             && cancellationPending
                             && request.user_id !== session?.user?.id
                             && !request.kakprodi_cancel_decision;
                         const canReviewCancellation = canAssistantReviewCancellation || canKakprodiReviewCancellation;
                         const cancellationTarget = ["borrow_equipment", "room_booking"].includes(request.request_type)
                             && ["waiting_assistant", "waiting_kakprodi"].includes(request.status);
-                        const canAssistantReview = !cancellationPending
+                        const canAssistantReview = !isMineView
+                            && !cancellationPending
                             && (role === "Assistant Lab" || role === "Admin")
                             && request.status === "waiting_assistant";
-                        const canKakprodiReview = !cancellationPending
+                        const canKakprodiReview = !isMineView
+                            && !cancellationPending
                             && (role === "Kakprodi" || role === "Admin")
                             && request.status === "waiting_kakprodi";
                         const canReview = canAssistantReview || canKakprodiReview;
