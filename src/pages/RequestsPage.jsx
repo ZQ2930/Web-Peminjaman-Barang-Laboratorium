@@ -340,6 +340,14 @@ export default function RequestsPage() {
                                         {request.cancellation_note && <p><strong>Catatan pembatalan:</strong> {request.cancellation_note}</p>}
                                     </div>
                                 )}
+                                {cancellationPending
+                                    && isMine
+                                    && (role === "Assistant Lab" || role === "Kakprodi")
+                                    && (
+                                        <p className="form-description">
+                                            Anda tidak dapat menyetujui pembatalan permintaan sendiri. Reviewer lain dengan peran yang sesuai harus meninjaunya.
+                                        </p>
+                                    )}
                                 {canReview && (
                                     <div className="request-actions">
                                         <textarea
@@ -385,7 +393,7 @@ export default function RequestsPage() {
                                 {(canUserRequestCancellation || canAdminCancel) && (
                                     <button
                                         className="btn btn-outline-danger btn-sm mt-2"
-                                        disabled={busyId === request.id || cancellationPending}
+                                        disabled={busyId === request.id || (role !== "Admin" && cancellationPending)}
                                         onClick={() => cancelRequest(request)}
                                     >
                                         {role === "Admin"
