@@ -10,7 +10,7 @@ export default function Login() {
     }
     return (
         <div className="login-container">
-        <div className="login-card">
+        <div className="login-card card">
             <h1>Login</h1>
             <p>Selamat datang di Sistem Peminjaman Barang Laboratorium.</p>
             <button className="google-login-button" onClick={handleGoogleLogin}>

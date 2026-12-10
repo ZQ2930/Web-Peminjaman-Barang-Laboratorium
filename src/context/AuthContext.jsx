@@ -9,6 +9,28 @@ export function AuthProvider({ children }) {
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(isSupabaseConfigured);
 
+    async function refreshProfile(user) {
+        if (!user) {
+            setProfile(null);
+            return null;
+        }
+
+        const { data, error } = await supabase
+            .from("profiles")
+            .select("id, email, full_name, identifier, phone, department, role, status")
+            .eq("id", user.id)
+            .maybeSingle();
+
+        if (error) {
+            console.error("Gagal memuat profil:", error);
+            setProfile(null);
+            return null;
+        }
+
+        setProfile(data);
+        return data;
+    }
+
     useEffect(() => {
         if (!supabase) return;
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -21,12 +43,7 @@ export function AuthProvider({ children }) {
                     const emailConfirmed = Boolean(user.email_confirmed_at);
 
                     if (emailConfirmed) {
-                        const { data } = await supabase
-                            .from("profiles")
-                            .select("role, full_name")
-                            .eq("id", user.id)
-                            .maybeSingle();
-                        setProfile(data);
+                        await refreshProfile(user);
                     }
                 }
 
@@ -38,7 +55,7 @@ export function AuthProvider({ children }) {
     }, []);
 
     const value = useMemo(
-        () => ({ session, profile, loading }),
+        () => ({ session, profile, loading, refreshProfile }),
         [session, profile, loading]
     );
 
