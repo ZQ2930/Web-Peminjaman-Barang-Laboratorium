@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import { getRoomStatusLabel, ROOM_WEEKLY_SCHEDULE } from "../utils/roomSchedule";
 
 export default function RoomDashboard() {
     const [rooms, setRooms] = useState([]);
@@ -11,7 +12,7 @@ export default function RoomDashboard() {
         let active = true;
         async function loadResources() {
             const [roomsResult, equipmentResult] = await Promise.all([
-                supabase.from("lab_rooms").select("id, name, location, status, opens_at, closes_at").order("name"),
+                supabase.from("lab_rooms").select("id, name, location, status").order("name"),
                 supabase.rpc("get_available_equipment")
             ]);
             if (!active) return;
@@ -94,8 +95,8 @@ export default function RoomDashboard() {
                             <article className="feature-card" key={room.id}>
                                 <h3>{room.name}</h3>
                                 <p>{room.location}</p>
-                                <p><strong>Jam operasional:</strong> {room.opens_at?.slice(0, 5)} - {room.closes_at?.slice(0, 5)}</p>
-                                <p><strong>Status:</strong> {room.status === "available" ? "Tersedia untuk booking" : "Tidak tersedia"}</p>
+                                <p><strong>Jam operasional:</strong> {ROOM_WEEKLY_SCHEDULE}</p>
+                                <p><strong>Status:</strong> {getRoomStatusLabel(room.status)}</p>
                             </article>
                         ))}
                     </div>

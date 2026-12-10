@@ -532,6 +532,12 @@ body {
     box-shadow: 0 0 0 2px rgba(255, 177, 64, 0.18);
 }
 
+.room-choice.unavailable {
+    background: #edf0f3;
+    cursor: not-allowed;
+    opacity: 0.72;
+}
+
 .room-choice input[type="radio"] {
     width: auto;
     min-height: 0;
@@ -561,43 +567,6 @@ body {
 .booking-summary h3,
 .own-booking strong {
     color: var(--matana-blue);
-}
-
-.time-slot-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.time-slot {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-height: 68px;
-    border: 1px solid #cbd3dc;
-    border-radius: 10px;
-    background: #fff;
-    color: var(--matana-blue);
-    text-align: left;
-    padding: 10px 12px;
-}
-
-.time-slot span {
-    color: #687480;
-    font-size: 0.82rem;
-}
-
-.time-slot:not(:disabled):hover,
-.time-slot.active {
-    border-color: var(--matana-yellow);
-    background: #fff8e9;
-}
-
-.time-slot:disabled {
-    cursor: not-allowed;
-    background: #edf0f3;
-    color: #7c8792;
-    opacity: 0.72;
 }
 
 .own-booking {
@@ -756,10 +725,6 @@ body {
 
     .request-card-heading {
         flex-direction: column;
-    }
-
-    .time-slot-grid {
-        grid-template-columns: 1fr 1fr;
     }
 
     .hero {

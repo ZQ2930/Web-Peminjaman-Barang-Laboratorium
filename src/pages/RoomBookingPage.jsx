@@ -2,40 +2,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { downloadPdfBlob, generateRequestPdf } from "../utils/requestPdfGenerator";
-
-const timeSlots = [
-    ["08:00", "09:00"],
-    ["09:00", "10:00"],
-    ["10:00", "11:00"],
-    ["11:00", "12:00"],
-    ["12:00", "13:00"],
-    ["13:00", "14:00"],
-    ["14:00", "15:00"],
-    ["15:00", "16:00"],
-    ["16:00", "17:00"],
-    ["17:00", "18:00"]
-];
-
-function statusLabel(status) {
-    if (status === "waiting_assistant") return "Menunggu Asisten Lab";
-    if (status === "waiting_kakprodi") return "Menunggu Kakprodi";
-    if (status === "approved") return "Disetujui";
-    return status;
-}
-
-function todayForInput() {
-    const date = new Date();
-    const offset = date.getTimezoneOffset();
-    return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
-}
+import {
+    getJakartaDateTime,
+    getJakartaToday,
+    getRoomOperatingHours,
+    getRoomStatusLabel,
+    ROOM_WEEKLY_SCHEDULE
+} from "../utils/roomSchedule";
 
 export default function RoomBookingPage() {
     const { profile } = useAuth();
     const [rooms, setRooms] = useState([]);
     const [bookings, setBookings] = useState([]);
     const [selectedRoomId, setSelectedRoomId] = useState("");
-    const [selectedDate, setSelectedDate] = useState(todayForInput());
-    const [selectedSlot, setSelectedSlot] = useState("");
+    const [selectedDate, setSelectedDate] = useState(getJakartaToday());
+    const [selectedStartTime, setSelectedStartTime] = useState("");
+    const [selectedEndTime, setSelectedEndTime] = useState("");
     const [purpose, setPurpose] = useState("");
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -60,21 +42,28 @@ export default function RoomBookingPage() {
     useEffect(() => {
         let active = true;
 
-        supabase
-            .from("lab_rooms")
-            .select("id, name, location, status, opens_at, closes_at")
-            .in("name", ["P204 Network Lab", "Mobile Lab"])
-            .order("name")
-            .then(({ data, error }) => {
-                if (!active) return;
-                if (error) {
-                    console.error("Gagal memuat ruangan:", error);
-                } else {
-                    setRooms(data || []);
-                    if (data?.length) setSelectedRoomId(String(data[0].id));
-                }
-                setLoading(false);
-            });
+        async function loadRooms() {
+            const { data, error } = await supabase
+                .from("lab_rooms")
+                .select("id, name, location, status")
+                .order("name");
+            if (!active) return;
+            if (error) {
+                console.error("Gagal memuat ruangan:", error);
+            } else {
+                const loadedRooms = data || [];
+                setRooms(loadedRooms);
+                setSelectedRoomId((currentRoomId) => {
+                    const currentRoom = loadedRooms.find((room) => String(room.id) === currentRoomId);
+                    if (currentRoom?.status === "available") return currentRoomId;
+                    const firstAvailableRoom = loadedRooms.find((room) => room.status === "available");
+                    return firstAvailableRoom ? String(firstAvailableRoom.id) : "";
+                });
+            }
+            setLoading(false);
+        }
+
+        loadRooms();
 
         supabase
             .rpc("get_room_availability", { p_date: selectedDate })
@@ -94,6 +83,11 @@ export default function RoomBookingPage() {
                 { event: "*", schema: "public", table: "room_reservations" },
                 () => loadBookings()
             )
+            .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "lab_rooms" },
+                loadRooms
+            )
             .subscribe();
 
         return () => {
@@ -108,26 +102,46 @@ export default function RoomBookingPage() {
         [rooms, selectedRoomId]
     );
 
-    function bookingForSlot(roomId, startTime, endTime) {
-        const slotStart = new Date(`${selectedDate}T${startTime}:00`);
-        const slotEnd = new Date(`${selectedDate}T${endTime}:00`);
+    function bookingForRange(roomId, startTime, endTime) {
+        if (!roomId || !startTime || !endTime) return null;
+        const slotStart = getJakartaDateTime(selectedDate, startTime);
+        const slotEnd = getJakartaDateTime(selectedDate, endTime);
         return bookings.find((booking) => {
-            if (String(booking.room_id) !== String(roomId) || ["rejected", "completed"].includes(booking.status)) return false;
+            if (
+                String(booking.room_id) !== String(roomId)
+                || !["waiting_assistant", "waiting_kakprodi", "approved"].includes(booking.status)
+            ) return false;
             const bookingStart = new Date(booking.starts_at);
             const bookingEnd = new Date(booking.ends_at);
             return bookingStart < slotEnd && bookingEnd > slotStart;
         });
     }
 
-    function isPastSlot(startTime) {
-        return new Date(`${selectedDate}T${startTime}:00`).getTime() <= currentTime;
-    }
+    function getBookingTimeError() {
+        if (!selectedRoom || selectedRoom.status !== "available") {
+            return "Ruangan tidak tersedia untuk booking saat ini.";
+        }
 
-    function isOutsideOperatingHours(startTime, endTime) {
-        if (!selectedRoom) return true;
-        const opening = selectedRoom.opens_at?.slice(0, 5) || "08:00";
-        const closing = selectedRoom.closes_at?.slice(0, 5) || "18:00";
-        return startTime < opening || endTime > closing;
+        const schedule = getRoomOperatingHours(selectedDate);
+        if (!schedule.isOpen) {
+            return `Ruangan tutup pada ${schedule.dayLabel || "hari ini"}.`;
+        }
+        if (!selectedStartTime || !selectedEndTime) {
+            return "Masukkan waktu mulai dan waktu selesai.";
+        }
+        if (selectedStartTime < schedule.opensAt || selectedEndTime > schedule.closesAt) {
+            return `Jam operasional ${schedule.dayLabel}: ${schedule.opensAt} - ${schedule.closesAt}.`;
+        }
+        if (selectedEndTime <= selectedStartTime) {
+            return "Waktu selesai harus setelah waktu mulai.";
+        }
+        if (getJakartaDateTime(selectedDate, selectedStartTime).getTime() <= currentTime) {
+            return "Waktu mulai harus berada di masa depan.";
+        }
+        if (bookingForRange(selectedRoom.id, selectedStartTime, selectedEndTime)) {
+            return "Ruangan sudah dipesan pada rentang waktu tersebut.";
+        }
+        return "";
     }
 
     function getBookingPdfData(status = "Draf") {
@@ -141,14 +155,19 @@ export default function RoomBookingPage() {
             purpose,
             room_name: selectedRoom?.name,
             room_location: selectedRoom?.location,
-            time: selectedSlot.replace("-", " - "),
+            time: `${selectedStartTime || "--:--"} - ${selectedEndTime || "--:--"}`,
             status
         };
     }
 
     function validateBooking() {
-        if (!selectedRoomId || !selectedSlot || !purpose.trim()) {
-            alert("Pilih ruangan, waktu, dan isi tujuan pemakaian.");
+        if (!selectedRoomId || !purpose.trim()) {
+            alert("Pilih ruangan dan isi tujuan pemakaian.");
+            return false;
+        }
+        const timeError = getBookingTimeError();
+        if (timeError) {
+            alert(timeError);
             return false;
         }
         return true;
@@ -169,9 +188,8 @@ export default function RoomBookingPage() {
         event.preventDefault();
         if (!validateBooking()) return;
 
-        const [startTime, endTime] = selectedSlot.split("-");
-        const startsAt = new Date(`${selectedDate}T${startTime}:00`).toISOString();
-        const endsAt = new Date(`${selectedDate}T${endTime}:00`).toISOString();
+        const startsAt = getJakartaDateTime(selectedDate, selectedStartTime).toISOString();
+        const endsAt = getJakartaDateTime(selectedDate, selectedEndTime).toISOString();
         setSubmitting(true);
         const uploadedPaths = [];
 
@@ -208,7 +226,8 @@ export default function RoomBookingPage() {
             if (error) throw error;
             uploadedPaths.length = 0;
             setPurpose("");
-            setSelectedSlot("");
+            setSelectedStartTime("");
+            setSelectedEndTime("");
             await loadBookings();
             alert("Permintaan booking dan PDF berhasil dikirim. PDF dapat diunduh kembali dari halaman Permintaan Saya.");
         } catch (error) {
@@ -239,6 +258,8 @@ export default function RoomBookingPage() {
     }
 
     const ownBookings = bookings.filter((booking) => booking.user_is_owner);
+    const selectedSchedule = getRoomOperatingHours(selectedDate);
+    const bookingTimeError = getBookingTimeError();
 
     return (
         <div className="form-container">
@@ -256,12 +277,13 @@ export default function RoomBookingPage() {
                             <label>Tanggal
                                 <input
                                     type="date"
-                                    min={todayForInput()}
+                                    min={getJakartaToday()}
                                     value={selectedDate}
                                     onChange={(event) => {
                                         selectedDateRef.current = event.target.value;
                                         setSelectedDate(event.target.value);
-                                        setSelectedSlot("");
+                                        setSelectedStartTime("");
+                                        setSelectedEndTime("");
                                         loadBookings(event.target.value);
                                     }}
                                     required
@@ -275,7 +297,7 @@ export default function RoomBookingPage() {
                                     <div className="room-choice-list">
                                         {rooms.map((room) => (
                                             <label
-                                                className={`room-choice ${String(room.id) === String(selectedRoomId) ? "selected" : ""}`}
+                                                className={`room-choice ${String(room.id) === String(selectedRoomId) ? "selected" : ""} ${room.status !== "available" ? "unavailable" : ""}`}
                                                 key={room.id}
                                             >
                                                 <input
@@ -283,46 +305,61 @@ export default function RoomBookingPage() {
                                                     name="labRoom"
                                                     value={room.id}
                                                     checked={String(room.id) === String(selectedRoomId)}
+                                                    disabled={room.status !== "available"}
                                                     onChange={() => {
                                                         setSelectedRoomId(String(room.id));
-                                                        setSelectedSlot("");
+                                                        setSelectedStartTime("");
+                                                        setSelectedEndTime("");
                                                     }}
                                                     required
                                                 />
                                                 <span>
                                                     <strong>{room.name}</strong>
                                                     <small>{room.location || "Lokasi belum ditentukan"}</small>
+                                                    <small><strong>{getRoomStatusLabel(room.status)}</strong></small>
                                                 </span>
                                             </label>
                                         ))}
                                     </div>
                                 )}
+                                {rooms.length > 0 && !rooms.some((room) => room.status === "available") && (
+                                    <p className="text-danger mt-2">Tidak ada ruangan yang tersedia untuk booking.</p>
+                                )}
                             </fieldset>
                         </div>
 
                         <div className="items-section">
-                            <h2>Pilih Jam</h2>
-                            <div className="time-slot-grid">
-                                {timeSlots.map(([startTime, endTime]) => {
-                                    const booking = bookingForSlot(selectedRoomId, startTime, endTime);
-                                    const past = isPastSlot(startTime);
-                                    const outsideHours = isOutsideOperatingHours(startTime, endTime);
-                                    const disabled = Boolean(booking) || past || outsideHours;
-                                    const slotValue = `${startTime}-${endTime}`;
-                                    return (
-                                        <button
-                                            type="button"
-                                            className={`time-slot ${selectedSlot === slotValue ? "active" : ""}`}
-                                            key={slotValue}
-                                            disabled={disabled}
-                                            onClick={() => setSelectedSlot(slotValue)}
-                                        >
-                                            <strong>{startTime} - {endTime}</strong>
-                                            <span>{outsideHours ? "Di luar jam operasional" : past ? "Lewat" : booking ? statusLabel(booking.status) : "Tersedia"}</span>
-                                        </button>
-                                    );
-                                })}
+                            <h2>Waktu Pemakaian</h2>
+                            <div className="form-grid">
+                                <label>Mulai
+                                    <input
+                                        type="time"
+                                        min={selectedSchedule.opensAt}
+                                        max={selectedSchedule.closesAt}
+                                        value={selectedStartTime}
+                                        disabled={!selectedSchedule.isOpen || selectedRoom?.status !== "available"}
+                                        onChange={(event) => setSelectedStartTime(event.target.value)}
+                                        required
+                                    />
+                                </label>
+                                <label>Selesai
+                                    <input
+                                        type="time"
+                                        min={selectedSchedule.opensAt}
+                                        max={selectedSchedule.closesAt}
+                                        value={selectedEndTime}
+                                        disabled={!selectedSchedule.isOpen || selectedRoom?.status !== "available"}
+                                        onChange={(event) => setSelectedEndTime(event.target.value)}
+                                        required
+                                    />
+                                </label>
                             </div>
+                            <p className="mt-2"><strong>Jam operasional:</strong> {ROOM_WEEKLY_SCHEDULE}</p>
+                            {selectedRoom && (
+                                <p className={bookingTimeError ? "text-danger" : "text-success"} role="status">
+                                    {bookingTimeError || "Rentang waktu tersedia."}
+                                </p>
+                            )}
                         </div>
 
                         <label className="mt-4">
@@ -346,7 +383,11 @@ export default function RoomBookingPage() {
                             >
                                 Unduh PDF Draf
                             </button>
-                            <button className="upload-button" type="submit" disabled={submitting || !selectedSlot}>
+                            <button
+                                className="upload-button"
+                                type="submit"
+                                disabled={submitting || Boolean(bookingTimeError) || !purpose.trim()}
+                            >
                                 {submitting ? "Menyimpan..." : "Booking Ruangan"}
                             </button>
                         </div>
@@ -355,7 +396,8 @@ export default function RoomBookingPage() {
                     <aside className="generated-form-card booking-summary">
                         <h2>{selectedRoom?.name || "Ruangan"}</h2>
                         <p>{selectedRoom?.location || "Lokasi belum ditentukan"}</p>
-                        <p><strong>Jam operasional:</strong> {selectedRoom?.opens_at?.slice(0, 5) || "08:00"} - {selectedRoom?.closes_at?.slice(0, 5) || "18:00"}</p>
+                        <p><strong>Status:</strong> {selectedRoom ? getRoomStatusLabel(selectedRoom.status) : "Pilih ruangan"}</p>
+                        <p><strong>Jam operasional:</strong> {ROOM_WEEKLY_SCHEDULE}</p>
                         <hr />
                         <h3>Booking Anda</h3>
                         {ownBookings.length === 0 ? (
@@ -366,12 +408,14 @@ export default function RoomBookingPage() {
                                     <strong>
                                         {new Date(booking.starts_at).toLocaleTimeString("id-ID", {
                                             hour: "2-digit",
-                                            minute: "2-digit"
+                                            minute: "2-digit",
+                                            timeZone: "Asia/Jakarta"
                                         })}
                                         {" - "}
                                         {new Date(booking.ends_at).toLocaleTimeString("id-ID", {
                                             hour: "2-digit",
-                                            minute: "2-digit"
+                                            minute: "2-digit",
+                                            timeZone: "Asia/Jakarta"
                                         })}
                                     </strong>
                                     <p>{booking.purpose || "-"}</p>

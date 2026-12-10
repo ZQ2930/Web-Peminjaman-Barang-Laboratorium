@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
+import {
+    getRoomStatusLabel,
+    ROOM_STATUS_OPTIONS,
+    ROOM_WEEKLY_SCHEDULE
+} from "../utils/roomSchedule";
 
 const emptyEquipment = { name: "", category: "", quantity: 1, status: "available", description: "" };
-const emptyRoom = { name: "", location: "", status: "available", opens_at: "08:00", closes_at: "18:00" };
+const emptyRoom = { name: "", location: "", status: "available" };
 const emptyGuideline = { title: "", content: "" };
 
 export default function ResourceManagementPage() {
@@ -59,7 +64,13 @@ export default function ResourceManagementPage() {
     function startEdit(kind, record) {
         setEditing({ kind, id: record.id });
         if (kind === "equipment") setEquipmentForm(record);
-        if (kind === "room") setRoomForm(record);
+        if (kind === "room") {
+            setRoomForm({
+                name: record.name,
+                location: record.location || "",
+                status: record.status
+            });
+        }
         if (kind === "guideline") setGuidelineForm(record);
     }
 
@@ -102,7 +113,7 @@ export default function ResourceManagementPage() {
     return (
         <div className="form-container">
             <h1>Kelola Laboratorium</h1>
-            <p className="form-description">Asisten Lab dapat menambah, mengubah, dan menghapus inventaris, ruangan, serta panduan.</p>
+            <p className="form-description">Admin dan Asisten Lab dapat mengelola inventaris, ruangan, dan panduan.</p>
             <div className="form-type-toggle justify-content-center">
                 {["equipment", "rooms", "guidelines"].map((value) => (
                     <button className={tab === value ? "active" : ""} onClick={() => { setTab(value); cancelEdit(); }} key={value}>
@@ -138,14 +149,23 @@ export default function ResourceManagementPage() {
                                 <div className="form-grid">
                                     <label>Nama<input value={roomForm.name} onChange={(event) => setRoomForm({ ...roomForm, name: event.target.value })} required /></label>
                                     <label>Lokasi<input value={roomForm.location || ""} onChange={(event) => setRoomForm({ ...roomForm, location: event.target.value })} /></label>
-                                    <label>Jam Buka<input type="time" value={roomForm.opens_at?.slice(0, 5) || "08:00"} onChange={(event) => setRoomForm({ ...roomForm, opens_at: event.target.value })} required /></label>
-                                    <label>Jam Tutup<input type="time" value={roomForm.closes_at?.slice(0, 5) || "18:00"} onChange={(event) => setRoomForm({ ...roomForm, closes_at: event.target.value })} required /></label>
+                                    <label>Status
+                                        <select
+                                            className="form-select"
+                                            value={roomForm.status}
+                                            onChange={(event) => setRoomForm({ ...roomForm, status: event.target.value })}
+                                        >
+                                            {ROOM_STATUS_OPTIONS.map((option) => (
+                                                <option value={option.value} key={option.value}>{option.label}</option>
+                                            ))}
+                                        </select>
+                                    </label>
                                 </div>
-                                <label className="mt-3">Status<select className="form-select" value={roomForm.status} onChange={(event) => setRoomForm({ ...roomForm, status: event.target.value })}><option value="available">Tersedia</option><option value="unavailable">Tidak tersedia</option></select></label>
                                 <div className="d-flex gap-2 mt-3"><button className="btn-matana-primary px-4 py-2">Simpan</button>{editing?.kind === "room" && <button type="button" className="btn btn-secondary" onClick={cancelEdit}>Batal</button>}</div>
                             </form>
+                            <p className="form-description"><strong>Jam operasional setiap ruangan:</strong> {ROOM_WEEKLY_SCHEDULE}</p>
                             <div className="generated-form-card table-responsive"><table className="table align-middle"><thead><tr><th>Ruangan</th><th>Lokasi</th><th>Jam Operasional</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-                                {rooms.map((record) => <tr key={record.id}><td>{record.name}</td><td>{record.location || "-"}</td><td>{record.opens_at?.slice(0, 5)} - {record.closes_at?.slice(0, 5)}</td><td>{record.status}</td><td><button className="btn btn-sm btn-outline-primary me-2" onClick={() => startEdit("room", record)}>Ubah</button><button className="btn btn-sm btn-outline-danger" onClick={() => deleteRecord("room", record)}>Hapus</button></td></tr>)}
+                                {rooms.map((record) => <tr key={record.id}><td>{record.name}</td><td>{record.location || "-"}</td><td>{ROOM_WEEKLY_SCHEDULE}</td><td>{getRoomStatusLabel(record.status)}</td><td><button className="btn btn-sm btn-outline-primary me-2" onClick={() => startEdit("room", record)}>Ubah</button><button className="btn btn-sm btn-outline-danger" onClick={() => deleteRecord("room", record)}>Hapus</button></td></tr>)}
                             </tbody></table></div>
                         </>
                     )}
