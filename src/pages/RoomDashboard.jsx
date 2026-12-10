@@ -76,9 +76,6 @@ export default function RoomDashboard() {
                     Ikuti panduan peminjaman dan pengembalian agar proses penggunaan
                     peralatan laboratorium tetap aman, tercatat, dan tepat waktu.
                 </p>
-                <Link to="/FormPinjamKembali" className="hero-button">
-                    Ajukan Peminjaman
-                </Link>
             </section>
 
             <section className="intro">
