@@ -228,7 +228,7 @@ export default function RequestsPage() {
                         ? "Log Permintaan"
                         : "Permintaan Saya"}</h1>
             <p className="form-description">
-                Status permintaan diperbarui langsung saat ada proses review. Pembatalan harus disetujui Asisten Lab dan Kakprodi.
+                Pembatalan harus disetujui Asisten Lab dan Kakprodi. Pemohon dengan peran Kakprodi atau Asisten Lab dapat menyetujui bagian persetujuannya sendiri; Admin dapat membatalkan langsung.
             </p>
             {loading ? <p>Memuat permintaan...</p> : visibleRequests.length === 0 ? (
                 <div className="generated-form-card"><p>Tidak ada permintaan untuk ditampilkan.</p></div>
@@ -236,15 +236,11 @@ export default function RequestsPage() {
                 <div className="request-list">
                     {visibleRequests.map((request) => {
                         const cancellationPending = request.cancellation_status === "requested";
-                        const canAssistantReviewCancellation = !isMineView
-                            && role === "Assistant Lab"
+                        const canAssistantReviewCancellation = role === "Assistant Lab"
                             && cancellationPending
-                            && request.user_id !== session?.user?.id
                             && !request.assistant_cancel_decision;
-                        const canKakprodiReviewCancellation = !isMineView
-                            && role === "Kakprodi"
+                        const canKakprodiReviewCancellation = role === "Kakprodi"
                             && cancellationPending
-                            && request.user_id !== session?.user?.id
                             && !request.kakprodi_cancel_decision;
                         const canReviewCancellation = canAssistantReviewCancellation || canKakprodiReviewCancellation;
                         const cancellationTarget = (
@@ -340,14 +336,6 @@ export default function RequestsPage() {
                                         {request.cancellation_note && <p><strong>Catatan pembatalan:</strong> {request.cancellation_note}</p>}
                                     </div>
                                 )}
-                                {cancellationPending
-                                    && isMine
-                                    && (role === "Assistant Lab" || role === "Kakprodi")
-                                    && (
-                                        <p className="form-description">
-                                            Anda tidak dapat menyetujui pembatalan permintaan sendiri. Reviewer lain dengan peran yang sesuai harus meninjaunya.
-                                        </p>
-                                    )}
                                 {canReview && (
                                     <div className="request-actions">
                                         <textarea
