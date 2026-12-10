@@ -6,13 +6,30 @@ const AuthContext = createContext({ session: null, loading: true });
 
 export function AuthProvider({ children }) {
     const [session, setSession] = useState(null);
+    const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(isSupabaseConfigured);
 
     useEffect(() => {
         if (!supabase) return;
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            (_event, newSession) => {
+            async (_event, newSession) => {
                 setSession(newSession);
+                setProfile(null);
+
+                if (newSession?.user) {
+                    const user = newSession.user;
+                    const emailConfirmed = Boolean(user.email_confirmed_at);
+
+                    if (emailConfirmed) {
+                        const { data } = await supabase
+                            .from("profiles")
+                            .select("role, full_name")
+                            .eq("id", user.id)
+                            .maybeSingle();
+                        setProfile(data);
+                    }
+                }
+
                 setLoading(false);
             }
         );
@@ -20,7 +37,10 @@ export function AuthProvider({ children }) {
         return () => subscription.unsubscribe();
     }, []);
 
-    const value = useMemo(() => ({ session, loading }), [session, loading]);
+    const value = useMemo(
+        () => ({ session, profile, loading }),
+        [session, profile, loading]
+    );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

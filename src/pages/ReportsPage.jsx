@@ -1,6 +1,6 @@
 import { useState } from "react";
-import imageCompression from "browser-image-compression";
 import { supabase } from "../lib/supabaseClient";
+import { compressProofImages } from "../utils/imageCompressor";
 
 function UploadSection({ title, description, type }) {
     const [formFile, setFormFile] = useState(null);
@@ -25,15 +25,7 @@ function UploadSection({ title, description, type }) {
         if (files.length === 0) return;
         setLoading(true);
         try {
-        const options = {
-            maxSizeMB: 1,
-            maxWidthOrHeight: 1600,
-            useWebWorker: true,
-            fileType: "image/jpeg"
-        };
-        const compressed = await Promise.all(
-            files.map((file) => imageCompression(file, options))
-        );
+        const compressed = await compressProofImages(files);
         setCompressedPhotos(compressed);
         } catch (error) {
         console.error("Kompresi foto gagal:", error);

@@ -1,4 +1,10 @@
 /* Global CSS */
+:root {
+    --matana-navy: #0B2240;
+    --matana-blue: #163A6B;
+    --matana-gold: #E8A817;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -518,4 +524,135 @@ body {
 
 .google-login-button:hover {
     background-color: #333333;
+}
+
+.generated-form-card {
+    max-width: 900px;
+    margin: 30px auto 0;
+    padding: 30px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+    text-align: left;
+}
+
+.form-type-toggle,
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.form-type-toggle {
+    margin-bottom: 24px;
+}
+
+.form-type-toggle button,
+.add-item,
+.remove-item {
+    border: 0;
+    border-radius: 5px;
+    padding: 10px 16px;
+    cursor: pointer;
+}
+
+.form-type-toggle button {
+    background: #dfe6ec;
+    color: #263746;
+}
+
+.form-type-toggle button.active {
+    background: var(--matana-navy);
+    color: white;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.generated-form-card label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #263746;
+    font-weight: bold;
+}
+
+.generated-form-card input {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #9aa4ad;
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: white;
+    color: #222;
+}
+
+.items-section,
+.proof-section {
+    margin-top: 28px;
+}
+
+.items-section h2 {
+    color: #263746;
+    margin-bottom: 14px;
+}
+
+.item-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 140px auto;
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.add-item {
+    background: var(--matana-blue);
+    color: white;
+}
+
+.remove-item {
+    min-height: 42px;
+    background: #a33;
+    color: white;
+}
+
+.proof-section input {
+    max-width: 520px;
+}
+
+.proof-section p {
+    margin-top: 10px;
+    color: #555;
+}
+
+.form-actions {
+    margin-top: 28px;
+    align-items: center;
+}
+
+.form-actions .download-button,
+.form-actions .upload-button {
+    margin: 0;
+}
+
+.pdf-preview {
+    width: 100%;
+    height: 700px;
+    margin-top: 24px;
+    border: 1px solid #bbb;
+    border-radius: 5px;
+}
+
+@media (max-width: 700px) {
+    .form-grid,
+    .item-row {
+        grid-template-columns: 1fr;
+    }
+
+    .pdf-preview {
+        height: 520px;
+    }
 }
