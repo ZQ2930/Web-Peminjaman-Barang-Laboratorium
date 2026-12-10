@@ -147,7 +147,8 @@ export default function RoomBookingPage() {
                 p_starts_at: startsAt,
                 p_ends_at: endsAt,
                 p_purpose: purpose.trim(),
-                p_items: []
+                p_items: [],
+                p_photo_paths: []
             });
             if (error) throw error;
             setPurpose("");
@@ -202,23 +203,37 @@ export default function RoomBookingPage() {
                                     required
                                 />
                             </label>
-                            <label>Ruangan
-                                <select
-                                    className="form-select"
-                                    value={selectedRoomId}
-                                    onChange={(event) => {
-                                        setSelectedRoomId(event.target.value);
-                                        setSelectedSlot("");
-                                    }}
-                                    required
-                                >
-                                    {rooms.map((room) => (
-                                        <option value={room.id} key={room.id}>
-                                                    {room.name}{room.location ? ` - ${room.location}` : ""}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
+                            <fieldset className="room-choice-group">
+                                <legend>Ruangan</legend>
+                                {rooms.length === 0 ? (
+                                    <p>Tidak ada ruangan yang tersedia.</p>
+                                ) : (
+                                    <div className="room-choice-list">
+                                        {rooms.map((room) => (
+                                            <label
+                                                className={`room-choice ${String(room.id) === String(selectedRoomId) ? "selected" : ""}`}
+                                                key={room.id}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="labRoom"
+                                                    value={room.id}
+                                                    checked={String(room.id) === String(selectedRoomId)}
+                                                    onChange={() => {
+                                                        setSelectedRoomId(String(room.id));
+                                                        setSelectedSlot("");
+                                                    }}
+                                                    required
+                                                />
+                                                <span>
+                                                    <strong>{room.name}</strong>
+                                                    <small>{room.location || "Lokasi belum ditentukan"}</small>
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                            </fieldset>
                         </div>
 
                         <div className="items-section">

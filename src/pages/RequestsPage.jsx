@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 
@@ -25,72 +25,72 @@ export default function RequestsPage() {
     const [notes, setNotes] = useState({});
     const role = profile?.role;
 
-    async function loadRequests() {
+    const addPhotoUrls = useCallback(async (requestRows) => {
+        return Promise.all(requestRows.map(async (request) => {
+            const paths = request.photo_paths || [];
+            if (!paths.length) return { ...request, photoUrls: [] };
+
+            const { data, error } = await supabase.storage
+                .from("lab-documents")
+                .createSignedUrls(paths, 3600);
+            if (error) {
+                console.error(`Gagal memuat foto permintaan ${request.id}:`, error);
+                return { ...request, photoUrls: [], photoError: error.message };
+            }
+
+            const photoUrls = (data || []).flatMap((file, index) => {
+                if (file.error || !file.signedUrl) {
+                    console.error(`Gagal membuat tautan foto permintaan ${request.id}:`, file.error);
+                    return [];
+                }
+                return [{ path: file.path || paths[index], url: file.signedUrl }];
+            });
+
+            return { ...request, photoUrls };
+        }));
+    }, []);
+
+    const loadRequests = useCallback(async (isActive = () => true) => {
         const { data, error } = await supabase
             .from("lab_requests")
-            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, status, assistant_note, kakprodi_note, created_at")
+            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, photo_paths, status, assistant_note, kakprodi_note, created_at")
             .order("created_at", { ascending: false });
 
+        if (!isActive()) return;
         if (error) {
             console.error("Gagal memuat permintaan:", error);
             alert("Gagal memuat permintaan: " + error.message);
-        } else {
-            const userIds = [...new Set((data || []).map((request) => request.user_id))];
-            let profilesById = {};
-            if (userIds.length) {
-                const { data: profiles, error: profileError } = await supabase
-                    .from("profiles")
-                    .select("id, full_name, email, role")
-                    .in("id", userIds);
-                if (profileError) {
-                    console.error("Gagal memuat pemohon:", profileError);
-                } else {
-                    profilesById = Object.fromEntries((profiles || []).map((item) => [item.id, item]));
-                }
-            }
-            setRequests((data || []).map((request) => ({
-                ...request,
-                requester: profilesById[request.user_id]
-            })));
+            setLoading(false);
+            return;
         }
+        const requestsWithPhotos = await addPhotoUrls(data || []);
+        if (!isActive()) return;
+        const userIds = [...new Set(requestsWithPhotos.map((request) => request.user_id))];
+        let profilesById = {};
+        if (userIds.length) {
+            const { data: profiles, error: profileError } = await supabase
+                .from("profiles")
+                .select("id, full_name, email, role")
+                .in("id", userIds);
+            if (profileError) {
+                console.error("Gagal memuat pemohon:", profileError);
+            } else {
+                profilesById = Object.fromEntries((profiles || []).map((item) => [item.id, item]));
+            }
+        }
+        if (!isActive()) return;
+        setRequests(requestsWithPhotos.map((request) => ({
+            ...request,
+            requester: profilesById[request.user_id]
+        })));
         setLoading(false);
-    }
+    }, [addPhotoUrls]);
 
     useEffect(() => {
         let active = true;
-        supabase
-            .from("lab_requests")
-            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, status, assistant_note, kakprodi_note, created_at")
-            .order("created_at", { ascending: false })
-            .then(({ data, error }) => {
-                if (!active) return;
-                if (error) {
-                    console.error("Gagal memuat permintaan:", error);
-                    alert("Gagal memuat permintaan: " + error.message);
-                    setLoading(false);
-                    return;
-                }
-                const userIds = [...new Set((data || []).map((request) => request.user_id))];
-                if (!userIds.length) {
-                    setRequests([]);
-                    setLoading(false);
-                    return;
-                }
-                supabase
-                    .from("profiles")
-                    .select("id, full_name, email, role")
-                    .in("id", userIds)
-                    .then(({ data: profiles, error: profileError }) => {
-                        if (!active) return;
-                        if (profileError) console.error("Gagal memuat pemohon:", profileError);
-                        const profilesById = Object.fromEntries((profiles || []).map((item) => [item.id, item]));
-                        setRequests((data || []).map((request) => ({
-                            ...request,
-                            requester: profilesById[request.user_id]
-                        })));
-                        setLoading(false);
-                    });
-            });
+        Promise.resolve()
+            .then(() => loadRequests(() => active))
+            .catch((error) => console.error("Gagal memuat permintaan:", error));
 
         const channel = supabase
             .channel("lab-requests-live")
@@ -101,7 +101,7 @@ export default function RequestsPage() {
             active = false;
             supabase.removeChannel(channel);
         };
-    }, []);
+    }, [loadRequests]);
 
     async function reviewRequest(request, decision) {
         setBusyId(request.id);
@@ -180,6 +180,22 @@ export default function RequestsPage() {
                                             </li>
                                         ))}
                                     </ul>
+                                )}
+                                {request.photo_paths?.length > 0 && (
+                                    <div className="request-photos">
+                                        <strong>Foto bukti</strong>
+                                        {request.photoUrls?.length ? (
+                                            <div className="request-photo-list">
+                                                {request.photoUrls.map((photo) => (
+                                                    <a href={photo.url} target="_blank" rel="noreferrer" key={photo.path}>
+                                                        <img src={photo.url} alt="Foto bukti permintaan" loading="lazy" />
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p>{request.photoError ? `Foto tidak dapat dimuat: ${request.photoError}` : "Foto bukti tidak tersedia."}</p>
+                                        )}
+                                    </div>
                                 )}
                                 {request.assistant_note && <p><strong>Catatan Asisten Lab:</strong> {request.assistant_note}</p>}
                                 {request.kakprodi_note && <p><strong>Catatan Kakprodi:</strong> {request.kakprodi_note}</p>}

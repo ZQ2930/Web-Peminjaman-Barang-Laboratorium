@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { compressProofImages } from "../utils/imageCompressor";
 
 export default function EquipmentRequestsPage() {
     const [mode, setMode] = useState("borrow_equipment");
@@ -11,6 +12,10 @@ export default function EquipmentRequestsPage() {
     const [selectedLoans, setSelectedLoans] = useState([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [photos, setPhotos] = useState([]);
+    const [compressedPhotos, setCompressedPhotos] = useState([]);
+    const [processingPhotos, setProcessingPhotos] = useState(false);
+    const photoInputRef = useRef(null);
 
     useEffect(() => {
         let active = true;
@@ -41,6 +46,29 @@ export default function EquipmentRequestsPage() {
         ));
     }
 
+    async function handlePhotos(event) {
+        const files = Array.from(event.target.files || []);
+        if (files.length > 4) {
+            alert("Maksimal 4 foto dapat diunggah.");
+            event.target.value = "";
+            return;
+        }
+
+        setPhotos(files);
+        setCompressedPhotos([]);
+        setProcessingPhotos(true);
+        try {
+            setCompressedPhotos(await compressProofImages(files));
+        } catch (error) {
+            console.error("Pemrosesan foto gagal:", error);
+            alert(error.message);
+            setPhotos([]);
+            event.target.value = "";
+        } finally {
+            setProcessingPhotos(false);
+        }
+    }
+
     async function submitRequest(event) {
         event.preventDefault();
         const requestItems = mode === "borrow_equipment"
@@ -65,8 +93,35 @@ export default function EquipmentRequestsPage() {
             return;
         }
 
+        if (photos.length === 0) {
+            alert("Unggah minimal satu foto bukti.");
+            return;
+        }
+        if (processingPhotos || compressedPhotos.length !== photos.length) {
+            alert("Mohon tunggu hingga foto selesai diproses.");
+            return;
+        }
+
         setSubmitting(true);
+        const uploadedPaths = [];
         try {
+            const { data: { user }, error: userError } = await supabase.auth.getUser();
+            if (userError) throw userError;
+            if (!user) throw new Error("Silakan login terlebih dahulu.");
+
+            const uploadId = crypto.randomUUID();
+            for (let index = 0; index < compressedPhotos.length; index += 1) {
+                const path = `${user.id}/requests/${uploadId}_foto_${index + 1}.jpg`;
+                const { error: uploadError } = await supabase.storage
+                    .from("lab-documents")
+                    .upload(path, compressedPhotos[index], {
+                        contentType: "image/jpeg",
+                        upsert: false
+                    });
+                if (uploadError) throw uploadError;
+                uploadedPaths.push(path);
+            }
+
             const { error } = await supabase.rpc("create_lab_request", {
                 p_request_type: mode,
                 p_room_id: null,
@@ -74,17 +129,31 @@ export default function EquipmentRequestsPage() {
                 p_starts_at: null,
                 p_ends_at: null,
                 p_purpose: purpose.trim(),
-                p_items: requestItems
+                p_items: requestItems,
+                p_photo_paths: uploadedPaths
             });
             if (error) throw error;
+
+            uploadedPaths.length = 0;
             setPurpose("");
             setSelectedLoans([]);
             setItems([{ equipment_id: "", quantity: 1 }]);
-            alert("Permintaan dikirim. Status awal: Menunggu Asisten Lab.");
+            setPhotos([]);
+            setCompressedPhotos([]);
+            if (photoInputRef.current) photoInputRef.current.value = "";
+            alert("Permintaan dan foto bukti dikirim. Status awal: Menunggu Asisten Lab.");
             const { data } = await supabase.rpc("get_available_equipment");
             if (data) setInventory(data);
         } catch (error) {
             console.error("Gagal mengirim permintaan:", error);
+            if (uploadedPaths.length) {
+                const { error: cleanupError } = await supabase.storage
+                    .from("lab-documents")
+                    .remove(uploadedPaths);
+                if (cleanupError) {
+                    console.error("Gagal membersihkan foto yang belum tersimpan:", cleanupError);
+                }
+            }
             alert("Permintaan gagal: " + error.message);
         } finally {
             setSubmitting(false);
@@ -160,7 +229,23 @@ export default function EquipmentRequestsPage() {
                     <label className="mt-4">Tujuan / Catatan
                         <textarea className="form-control" rows="3" value={purpose} onChange={(event) => setPurpose(event.target.value)} required />
                     </label>
-                    <button className="download-button mt-4" disabled={submitting}>
+                    <div className="proof-section mt-4">
+                        <label>Foto Bukti / Pendukung (maksimal 4 foto)
+                            <input
+                                ref={photoInputRef}
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={handlePhotos}
+                            />
+                        </label>
+                        {photos.length > 0 && (
+                            <p>
+                                {photos.length} foto dipilih — {processingPhotos ? "sedang diproses..." : "siap diunggah"}
+                            </p>
+                        )}
+                    </div>
+                    <button className="download-button mt-4" disabled={submitting || processingPhotos}>
                         {submitting ? "Mengirim..." : "Kirim Permintaan"}
                     </button>
                 </form>

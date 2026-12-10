@@ -1,14 +1,20 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 
 export default function PendingApprovalPage() {
     const { session, profile, loading, refreshProfile } = useAuth();
+    const [checking, setChecking] = useState(false);
+    const [statusMessage, setStatusMessage] = useState("");
 
     useEffect(() => {
         if (!session?.user || profile?.status === "approved") return undefined;
-        const timer = window.setInterval(() => refreshProfile(session.user), 10000);
+        const timer = window.setInterval(() => {
+            refreshProfile(session.user).catch((error) => {
+                console.error("Gagal memeriksa status pendaftaran:", error);
+            });
+        }, 10000);
         return () => window.clearInterval(timer);
     }, [session, profile?.status, refreshProfile]);
 
@@ -19,6 +25,29 @@ export default function PendingApprovalPage() {
 
     async function handleLogout() {
         await supabase.auth.signOut();
+    }
+
+    async function handleCheckStatus() {
+        setChecking(true);
+        setStatusMessage("");
+
+        try {
+            const latestProfile = await refreshProfile(session.user);
+            if (latestProfile?.status === "pending") {
+                setStatusMessage("Status masih menunggu validasi admin.");
+            } else if (latestProfile?.status === "rejected") {
+                setStatusMessage("Pendaftaran Anda ditolak. Hubungi laboratorium untuk informasi lebih lanjut.");
+            } else if (latestProfile?.status === "approved") {
+                setStatusMessage("Pendaftaran disetujui. Mengalihkan...");
+            } else {
+                setStatusMessage("Profil pendaftaran tidak ditemukan. Silakan kirim pendaftaran kembali.");
+            }
+        } catch (error) {
+            console.error("Gagal memeriksa status pendaftaran:", error);
+            setStatusMessage(`Gagal memeriksa status: ${error.message}`);
+        } finally {
+            setChecking(false);
+        }
     }
 
     return (
@@ -33,10 +62,12 @@ export default function PendingApprovalPage() {
                 <button
                     className="btn-matana-secondary w-100 mb-3"
                     type="button"
-                    onClick={() => refreshProfile(session.user)}
+                    onClick={handleCheckStatus}
+                    disabled={checking}
                 >
-                    Periksa Status Pendaftaran
+                    {checking ? "Memeriksa..." : "Periksa Status Pendaftaran"}
                 </button>
+                {statusMessage && <p className="alert alert-info py-2" role="status">{statusMessage}</p>}
                 <button className="google-login-button" type="button" onClick={handleLogout}>
                     Keluar
                 </button>

@@ -23,8 +23,7 @@ export function AuthProvider({ children }) {
 
         if (error) {
             console.error("Gagal memuat profil:", error);
-            setProfile(null);
-            return null;
+            throw error;
         }
 
         setProfile(data);
@@ -43,7 +42,11 @@ export function AuthProvider({ children }) {
                     const emailConfirmed = Boolean(user.email_confirmed_at);
 
                     if (emailConfirmed) {
-                        await refreshProfile(user);
+                        try {
+                            await refreshProfile(user);
+                        } catch {
+                            setProfile(null);
+                        }
                     }
                 }
 
