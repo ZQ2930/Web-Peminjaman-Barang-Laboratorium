@@ -22,6 +22,17 @@ const statusLabels = {
     cancelled: "Dibatalkan"
 };
 
+const cancellationStatusLabels = {
+    requested: "Menunggu persetujuan pembatalan",
+    rejected: "Permintaan pembatalan ditolak",
+    cancelled: "Pembatalan disetujui"
+};
+
+const cancellationDecisionLabels = {
+    approved: "Disetujui",
+    rejected: "Ditolak"
+};
+
 export default function RequestsPage() {
     const { session, profile } = useAuth();
     const [requests, setRequests] = useState([]);
@@ -58,7 +69,7 @@ export default function RequestsPage() {
     const loadRequests = useCallback(async (isActive = () => true) => {
         const { data, error } = await supabase
             .from("lab_requests")
-            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, photo_paths, pdf_path, status, assistant_note, kakprodi_note, created_at")
+            .select("id, user_id, request_type, room_id, requested_for, starts_at, ends_at, purpose, items, photo_paths, pdf_path, status, assistant_note, kakprodi_note, cancellation_status, cancellation_requested_at, assistant_cancel_decision, assistant_cancel_note, kakprodi_cancel_decision, kakprodi_cancel_note, cancellation_note, created_at")
             .order("created_at", { ascending: false });
 
         if (!isActive()) return;
@@ -127,12 +138,43 @@ export default function RequestsPage() {
     }
 
     async function cancelRequest(request) {
-        if (!window.confirm("Batalkan permintaan ini?")) return;
-        const { error } = await supabase.rpc("cancel_lab_request", { p_request_id: request.id });
-        if (error) {
-            alert("Gagal membatalkan: " + error.message);
-        } else {
+        const isAdmin = role === "Admin";
+        const prompt = isAdmin
+            ? "Batalkan permintaan ini sekarang? Tindakan Admin langsung membatalkan permintaan yang masih menunggu."
+            : "Ajukan pembatalan? Booking/peminjaman tetap aktif sampai Asisten Lab dan Kakprodi menyetujui.";
+        if (!window.confirm(prompt)) return;
+
+        setBusyId(request.id);
+        try {
+            const { error } = await supabase.rpc(
+                isAdmin ? "cancel_lab_request" : "request_lab_request_cancellation",
+                { p_request_id: request.id }
+            );
+            if (error) throw error;
             await loadRequests();
+        } catch (error) {
+            console.error("Pembatalan permintaan gagal:", error);
+            alert("Pembatalan gagal: " + error.message);
+        } finally {
+            setBusyId(null);
+        }
+    }
+
+    async function reviewCancellation(request, decision) {
+        setBusyId(request.id);
+        try {
+            const { error } = await supabase.rpc("review_lab_request_cancellation", {
+                p_request_id: request.id,
+                p_decision: decision,
+                p_note: notes[`cancel-${request.id}`] || null
+            });
+            if (error) throw error;
+            await loadRequests();
+        } catch (error) {
+            console.error("Review pembatalan gagal:", error);
+            alert("Review pembatalan gagal: " + error.message);
+        } finally {
+            setBusyId(null);
         }
     }
 
@@ -161,8 +203,8 @@ export default function RequestsPage() {
     }
 
     const visibleRequests = requests.filter((request) => {
-        if (role === "Assistant Lab") return request.status === "waiting_assistant" || request.user_id === session?.user?.id;
-        if (role === "Kakprodi") return request.status === "waiting_kakprodi" || request.user_id === session?.user?.id;
+        if (role === "Assistant Lab") return request.status === "waiting_assistant" || request.cancellation_status === "requested" || request.user_id === session?.user?.id;
+        if (role === "Kakprodi") return request.status === "waiting_kakprodi" || request.cancellation_status === "requested" || request.user_id === session?.user?.id;
         if (role === "Admin" || role === "Dekan") return true;
         return request.user_id === session?.user?.id;
     });
@@ -171,17 +213,46 @@ export default function RequestsPage() {
         <div className="form-container">
             <h1>{role === "Assistant Lab" || role === "Kakprodi" ? "Review Permintaan" : role === "Dekan" || role === "Admin" ? "Log Permintaan" : "Permintaan Saya"}</h1>
             <p className="form-description">
-                Status permintaan diperbarui langsung saat ada proses review.
+                Status permintaan diperbarui langsung saat ada proses review. Pembatalan permintaan yang masih menunggu harus disetujui Asisten Lab dan Kakprodi.
             </p>
             {loading ? <p>Memuat permintaan...</p> : visibleRequests.length === 0 ? (
                 <div className="generated-form-card"><p>Tidak ada permintaan untuk ditampilkan.</p></div>
             ) : (
                 <div className="request-list">
                     {visibleRequests.map((request) => {
-                        const canAssistantReview = (role === "Assistant Lab" || role === "Admin") && request.status === "waiting_assistant";
-                        const canKakprodiReview = (role === "Kakprodi" || role === "Admin") && request.status === "waiting_kakprodi";
+                        const cancellationPending = request.cancellation_status === "requested";
+                        const canAssistantReviewCancellation = role === "Assistant Lab"
+                            && cancellationPending
+                            && request.user_id !== session?.user?.id
+                            && !request.assistant_cancel_decision;
+                        const canKakprodiReviewCancellation = role === "Kakprodi"
+                            && cancellationPending
+                            && request.user_id !== session?.user?.id
+                            && !request.kakprodi_cancel_decision;
+                        const canReviewCancellation = canAssistantReviewCancellation || canKakprodiReviewCancellation;
+                        const cancellationTarget = ["borrow_equipment", "room_booking"].includes(request.request_type)
+                            && ["waiting_assistant", "waiting_kakprodi"].includes(request.status);
+                        const canAssistantReview = !cancellationPending
+                            && (role === "Assistant Lab" || role === "Admin")
+                            && request.status === "waiting_assistant";
+                        const canKakprodiReview = !cancellationPending
+                            && (role === "Kakprodi" || role === "Admin")
+                            && request.status === "waiting_kakprodi";
                         const canReview = canAssistantReview || canKakprodiReview;
                         const isMine = request.user_id === session?.user?.id;
+                        const canUserRequestCancellation = isMine
+                            && role !== "Admin"
+                            && cancellationTarget
+                            && !cancellationPending
+                            && request.cancellation_status !== "cancelled";
+                        const canAdminCancel = role === "Admin" && cancellationTarget;
+                        const requestStatusClass = request.status === "approved"
+                            ? "text-bg-success"
+                            : request.status === "rejected"
+                                ? "text-bg-danger"
+                                : request.status === "cancelled"
+                                    ? "text-bg-secondary"
+                                    : "text-bg-warning";
                         return (
                             <article className="generated-form-card request-card" key={request.id}>
                                 <div className="request-card-heading">
@@ -192,13 +263,13 @@ export default function RequestsPage() {
                                             {request.requester?.role ? ` (${request.requester.role})` : ""}
                                         </p>
                                     </div>
-                                    <span className={`badge ${request.status === "approved" ? "text-bg-success" : request.status === "rejected" ? "text-bg-danger" : "text-bg-warning"}`}>
+                                    <span className={`badge ${requestStatusClass}`}>
                                         {statusLabels[request.status] || request.status}
                                     </span>
                                 </div>
                                 <p><strong>Tanggal:</strong> {request.requested_for}</p>
                                 {request.starts_at && (
-                                    <p><strong>Waktu:</strong> {new Date(request.starts_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} - {new Date(request.ends_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</p>
+                                    <p><strong>Waktu:</strong> {new Date(request.starts_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} - {new Date(request.ends_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })}</p>
                                 )}
                                 <p><strong>Tujuan:</strong> {request.purpose}</p>
                                 {request.items?.length > 0 && (
@@ -235,6 +306,16 @@ export default function RequestsPage() {
                                 </button>
                                 {request.assistant_note && <p><strong>Catatan Asisten Lab:</strong> {request.assistant_note}</p>}
                                 {request.kakprodi_note && <p><strong>Catatan Kakprodi:</strong> {request.kakprodi_note}</p>}
+                                {request.cancellation_status && (
+                                    <div className="cancellation-summary">
+                                        <p><strong>Status pembatalan:</strong> {cancellationStatusLabels[request.cancellation_status]}</p>
+                                        <p><strong>Persetujuan Asisten Lab:</strong> {cancellationDecisionLabels[request.assistant_cancel_decision] || "Menunggu"}</p>
+                                        {request.assistant_cancel_note && <p><strong>Catatan Asisten Lab:</strong> {request.assistant_cancel_note}</p>}
+                                        <p><strong>Persetujuan Kakprodi:</strong> {cancellationDecisionLabels[request.kakprodi_cancel_decision] || "Menunggu"}</p>
+                                        {request.kakprodi_cancel_note && <p><strong>Catatan Kakprodi:</strong> {request.kakprodi_cancel_note}</p>}
+                                        {request.cancellation_note && <p><strong>Catatan pembatalan:</strong> {request.cancellation_note}</p>}
+                                    </div>
+                                )}
                                 {canReview && (
                                     <div className="request-actions">
                                         <textarea
@@ -252,8 +333,43 @@ export default function RequestsPage() {
                                         </button>
                                     </div>
                                 )}
-                                {isMine && ["waiting_assistant", "waiting_kakprodi"].includes(request.status) && (
-                                    <button className="btn btn-outline-danger btn-sm mt-2" onClick={() => cancelRequest(request)}>Batalkan Permintaan</button>
+                                {canReviewCancellation && (
+                                    <div className="request-actions cancellation-actions">
+                                        <textarea
+                                            className="form-control"
+                                            rows="2"
+                                            value={notes[`cancel-${request.id}`] || ""}
+                                            onChange={(event) => setNotes((current) => ({ ...current, [`cancel-${request.id}`]: event.target.value }))}
+                                            placeholder="Catatan pembatalan (opsional)"
+                                        />
+                                        <button
+                                            className="btn-matana-primary px-4 py-2"
+                                            disabled={busyId === request.id}
+                                            onClick={() => reviewCancellation(request, "approve")}
+                                        >
+                                            Setujui pembatalan
+                                        </button>
+                                        <button
+                                            className="btn btn-outline-danger"
+                                            disabled={busyId === request.id}
+                                            onClick={() => reviewCancellation(request, "reject")}
+                                        >
+                                            Tolak pembatalan
+                                        </button>
+                                    </div>
+                                )}
+                                {(canUserRequestCancellation || canAdminCancel) && (
+                                    <button
+                                        className="btn btn-outline-danger btn-sm mt-2"
+                                        disabled={busyId === request.id || cancellationPending}
+                                        onClick={() => cancelRequest(request)}
+                                    >
+                                        {role === "Admin"
+                                            ? "Batalkan sebagai Admin"
+                                            : request.cancellation_status === "rejected"
+                                                ? "Ajukan pembatalan lagi"
+                                                : "Ajukan pembatalan"}
+                                    </button>
                                 )}
                             </article>
                         );

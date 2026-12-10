@@ -3,12 +3,20 @@ import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { downloadPdfBlob, generateRequestPdf } from "../utils/requestPdfGenerator";
 import {
+    getEffectiveRoomStatus,
     getJakartaDateTime,
     getJakartaToday,
     getRoomOperatingHours,
     getRoomStatusLabel,
     ROOM_WEEKLY_SCHEDULE
 } from "../utils/roomSchedule";
+
+function statusLabel(status) {
+    if (status === "waiting_assistant") return "Menunggu Asisten Lab";
+    if (status === "waiting_kakprodi") return "Menunggu Kakprodi";
+    if (status === "approved") return "Disetujui";
+    return status;
+}
 
 export default function RoomBookingPage() {
     const { profile } = useAuth();
@@ -118,13 +126,16 @@ export default function RoomBookingPage() {
     }
 
     function getBookingTimeError() {
-        if (!selectedRoom || selectedRoom.status !== "available") {
+        if (!selectedRoom) {
             return "Ruangan tidak tersedia untuk booking saat ini.";
         }
 
         const schedule = getRoomOperatingHours(selectedDate);
         if (!schedule.isOpen) {
             return `Ruangan tutup pada ${schedule.dayLabel || "hari ini"}.`;
+        }
+        if (getEffectiveRoomStatus(selectedRoom, selectedDate, bookings) !== "available") {
+            return "Ruangan tidak tersedia untuk booking pada tanggal ini.";
         }
         if (!selectedStartTime || !selectedEndTime) {
             return "Masukkan waktu mulai dan waktu selesai.";
@@ -247,19 +258,15 @@ export default function RoomBookingPage() {
         }
     }
 
-    async function cancelBooking(bookingId) {
-        if (!window.confirm("Batalkan booking ruangan ini?")) return;
-        const { error } = await supabase.rpc("cancel_lab_request", { p_request_id: bookingId });
-        if (error) {
-            alert("Gagal membatalkan booking: " + error.message);
-        } else {
-            await loadBookings();
-        }
-    }
-
-    const ownBookings = bookings.filter((booking) => booking.user_is_owner);
     const selectedSchedule = getRoomOperatingHours(selectedDate);
     const bookingTimeError = getBookingTimeError();
+    const activeBookings = bookings
+        .filter((booking) => ["waiting_assistant", "waiting_kakprodi", "approved"].includes(booking.status))
+        .sort((left, right) => new Date(left.starts_at) - new Date(right.starts_at));
+    const roomSchedules = rooms.map((room) => ({
+        ...room,
+        reservations: activeBookings.filter((booking) => String(booking.room_id) === String(room.id))
+    }));
 
     return (
         <div className="form-container">
@@ -282,6 +289,7 @@ export default function RoomBookingPage() {
                                     onChange={(event) => {
                                         selectedDateRef.current = event.target.value;
                                         setSelectedDate(event.target.value);
+                                        setBookings([]);
                                         setSelectedStartTime("");
                                         setSelectedEndTime("");
                                         loadBookings(event.target.value);
@@ -295,9 +303,12 @@ export default function RoomBookingPage() {
                                     <p>Tidak ada ruangan yang tersedia.</p>
                                 ) : (
                                     <div className="room-choice-list">
-                                        {rooms.map((room) => (
+                                        {rooms.map((room) => {
+                                            const status = getEffectiveRoomStatus(room, selectedDate, bookings);
+                                            const available = status === "available";
+                                            return (
                                             <label
-                                                className={`room-choice ${String(room.id) === String(selectedRoomId) ? "selected" : ""} ${room.status !== "available" ? "unavailable" : ""}`}
+                                                className={`room-choice ${String(room.id) === String(selectedRoomId) ? "selected" : ""} ${!available ? "unavailable" : ""}`}
                                                 key={room.id}
                                             >
                                                 <input
@@ -305,7 +316,7 @@ export default function RoomBookingPage() {
                                                     name="labRoom"
                                                     value={room.id}
                                                     checked={String(room.id) === String(selectedRoomId)}
-                                                    disabled={room.status !== "available"}
+                                                    disabled={!available}
                                                     onChange={() => {
                                                         setSelectedRoomId(String(room.id));
                                                         setSelectedStartTime("");
@@ -316,13 +327,14 @@ export default function RoomBookingPage() {
                                                 <span>
                                                     <strong>{room.name}</strong>
                                                     <small>{room.location || "Lokasi belum ditentukan"}</small>
-                                                    <small><strong>{getRoomStatusLabel(room.status)}</strong></small>
+                                                    <small><strong>{getRoomStatusLabel(status)}</strong></small>
                                                 </span>
                                             </label>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 )}
-                                {rooms.length > 0 && !rooms.some((room) => room.status === "available") && (
+                                {rooms.length > 0 && !rooms.some((room) => getEffectiveRoomStatus(room, selectedDate, bookings) === "available") && (
                                     <p className="text-danger mt-2">Tidak ada ruangan yang tersedia untuk booking.</p>
                                 )}
                             </fieldset>
@@ -337,7 +349,7 @@ export default function RoomBookingPage() {
                                         min={selectedSchedule.opensAt}
                                         max={selectedSchedule.closesAt}
                                         value={selectedStartTime}
-                                        disabled={!selectedSchedule.isOpen || selectedRoom?.status !== "available"}
+                                        disabled={!selectedSchedule.isOpen || !selectedRoom || getEffectiveRoomStatus(selectedRoom, selectedDate, bookings) !== "available"}
                                         onChange={(event) => setSelectedStartTime(event.target.value)}
                                         required
                                     />
@@ -348,7 +360,7 @@ export default function RoomBookingPage() {
                                         min={selectedSchedule.opensAt}
                                         max={selectedSchedule.closesAt}
                                         value={selectedEndTime}
-                                        disabled={!selectedSchedule.isOpen || selectedRoom?.status !== "available"}
+                                        disabled={!selectedSchedule.isOpen || !selectedRoom || getEffectiveRoomStatus(selectedRoom, selectedDate, bookings) !== "available"}
                                         onChange={(event) => setSelectedEndTime(event.target.value)}
                                         required
                                     />
@@ -396,38 +408,48 @@ export default function RoomBookingPage() {
                     <aside className="generated-form-card booking-summary">
                         <h2>{selectedRoom?.name || "Ruangan"}</h2>
                         <p>{selectedRoom?.location || "Lokasi belum ditentukan"}</p>
-                        <p><strong>Status:</strong> {selectedRoom ? getRoomStatusLabel(selectedRoom.status) : "Pilih ruangan"}</p>
+                        <p><strong>Status:</strong> {selectedRoom ? getRoomStatusLabel(getEffectiveRoomStatus(selectedRoom, selectedDate, bookings)) : "Pilih ruangan"}</p>
                         <p><strong>Jam operasional:</strong> {ROOM_WEEKLY_SCHEDULE}</p>
                         <hr />
-                        <h3>Booking Anda</h3>
-                        {ownBookings.length === 0 ? (
+                        <h3>Jadwal Booking — {selectedDate}</h3>
+                        {activeBookings.length === 0 ? (
                             <p>Belum ada booking pada tanggal ini.</p>
                         ) : (
-                            ownBookings.map((booking) => (
-                                <div className="own-booking" key={booking.id}>
-                                    <strong>
-                                        {new Date(booking.starts_at).toLocaleTimeString("id-ID", {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                            timeZone: "Asia/Jakarta"
-                                        })}
-                                        {" - "}
-                                        {new Date(booking.ends_at).toLocaleTimeString("id-ID", {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                            timeZone: "Asia/Jakarta"
-                                        })}
-                                    </strong>
-                                    <p>{booking.purpose || "-"}</p>
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-danger btn-sm"
-                                        onClick={() => cancelBooking(booking.id)}
-                                    >
-                                        Batalkan
-                                    </button>
-                                </div>
-                            ))
+                            <div className="room-schedule-list">
+                                {roomSchedules.map((room) => (
+                                    <section className="room-schedule-room" key={room.id}>
+                                        <h4>{room.name}</h4>
+                                        {room.reservations.length === 0 ? (
+                                            <p className="room-schedule-empty">Belum ada booking.</p>
+                                        ) : (
+                                            room.reservations.map((booking) => (
+                                                <div
+                                                    className={`room-schedule-entry ${booking.user_is_owner ? "own" : ""}`}
+                                                    key={booking.id}
+                                                >
+                                                    <time>
+                                                        {new Date(booking.starts_at).toLocaleTimeString("id-ID", {
+                                                            hour: "2-digit",
+                                                            minute: "2-digit",
+                                                            timeZone: "Asia/Jakarta"
+                                                        })}
+                                                        {" - "}
+                                                        {new Date(booking.ends_at).toLocaleTimeString("id-ID", {
+                                                            hour: "2-digit",
+                                                            minute: "2-digit",
+                                                            timeZone: "Asia/Jakarta"
+                                                        })}
+                                                    </time>
+                                                    <span>
+                                                        <strong>{booking.user_is_owner ? "Booking Anda" : "Dipesan"}</strong>
+                                                        <small>{statusLabel(booking.status)}</small>
+                                                    </span>
+                                                </div>
+                                            ))
+                                        )}
+                                    </section>
+                                ))}
+                            </div>
                         )}
                     </aside>
                 </div>

@@ -1,25 +1,34 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
-import { getRoomStatusLabel, ROOM_WEEKLY_SCHEDULE } from "../utils/roomSchedule";
+import {
+    getEffectiveRoomStatus,
+    getJakartaToday,
+    getRoomStatusLabel,
+    ROOM_WEEKLY_SCHEDULE
+} from "../utils/roomSchedule";
 
 export default function RoomDashboard() {
     const [rooms, setRooms] = useState([]);
+    const [roomBookings, setRoomBookings] = useState([]);
     const [equipment, setEquipment] = useState([]);
     const [loadingResources, setLoadingResources] = useState(true);
 
     useEffect(() => {
         let active = true;
         async function loadResources() {
-            const [roomsResult, equipmentResult] = await Promise.all([
+            const [roomsResult, equipmentResult, bookingsResult] = await Promise.all([
                 supabase.from("lab_rooms").select("id, name, location, status").order("name"),
-                supabase.rpc("get_available_equipment")
+                supabase.rpc("get_available_equipment"),
+                supabase.rpc("get_room_availability", { p_date: getJakartaToday() })
             ]);
             if (!active) return;
             if (roomsResult.error) console.error("Gagal memuat ruangan:", roomsResult.error);
             else setRooms(roomsResult.data || []);
             if (equipmentResult.error) console.error("Gagal memuat peralatan:", equipmentResult.error);
             else setEquipment(equipmentResult.data || []);
+            if (bookingsResult.error) console.error("Gagal memuat jadwal ruangan:", bookingsResult.error);
+            else setRoomBookings(bookingsResult.data || []);
             setLoadingResources(false);
         }
 
@@ -96,7 +105,7 @@ export default function RoomDashboard() {
                                 <h3>{room.name}</h3>
                                 <p>{room.location}</p>
                                 <p><strong>Jam operasional:</strong> {ROOM_WEEKLY_SCHEDULE}</p>
-                                <p><strong>Status:</strong> {getRoomStatusLabel(room.status)}</p>
+                                <p><strong>Status:</strong> {getRoomStatusLabel(getEffectiveRoomStatus(room, getJakartaToday(), roomBookings))}</p>
                             </article>
                         ))}
                     </div>

@@ -4,8 +4,17 @@ import matanaLogo from "../assets/branding/matana-logo.png";
 import { useAuth } from "../context/AuthContext";
 export default function Navbar({ onLogout }) {
     const [menuOpen, setMenuOpen] = useState(false);
-    const { profile } = useAuth();
+    const { profile, session } = useAuth();
+    const avatarUrl = session?.user?.user_metadata?.avatar_url || session?.user?.user_metadata?.picture;
+    const username = profile?.full_name
+        || session?.user?.user_metadata?.full_name
+        || session?.user?.user_metadata?.name
+        || session?.user?.email
+        || "Pengguna";
+    const initials = username.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+    const [unavailableAvatarUrl, setUnavailableAvatarUrl] = useState(null);
     const closeMenu = () => setMenuOpen(false);
+
     return (
         <nav className="navbar navbar-expand-lg" aria-label="Navigasi utama">
             <div className="container-fluid">
@@ -41,6 +50,26 @@ export default function Navbar({ onLogout }) {
                         {profile?.role === "Admin" && (
                             <li className="nav-item"><NavLink className="nav-link" to="/Admin/Users" onClick={closeMenu}>Validasi Pengguna</NavLink></li>
                         )}
+                        <li className="nav-item">
+                            <div className="navbar-user" aria-label={`Logged in as ${profile?.role || "Pengguna"}, ${username}`}>
+                                {avatarUrl && unavailableAvatarUrl !== avatarUrl ? (
+                                    <img
+                                        className="navbar-avatar"
+                                        src={avatarUrl}
+                                        alt=""
+                                        referrerPolicy="no-referrer"
+                                        onError={() => setUnavailableAvatarUrl(avatarUrl)}
+                                    />
+                                ) : (
+                                    <span className="navbar-avatar-fallback" aria-hidden="true">{initials}</span>
+                                )}
+                                <span className="navbar-user-copy">
+                                    <small>Logged in as</small>
+                                    <strong>{profile?.role || "Pengguna"}</strong>
+                                    <span>{username}</span>
+                                </span>
+                            </div>
+                        </li>
                         <li className="nav-item ms-lg-2">
                             <button className="auth-button" type="button" onClick={onLogout}>Keluar</button>
                         </li>

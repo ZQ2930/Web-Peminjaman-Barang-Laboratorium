@@ -47,6 +47,59 @@ body {
     width: auto;
 }
 
+.navbar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px;
+    color: #fff;
+}
+
+.navbar-avatar,
+.navbar-avatar-fallback {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    border-radius: 50%;
+}
+
+.navbar-avatar {
+    object-fit: cover;
+}
+
+.navbar-avatar-fallback {
+    background: var(--matana-yellow);
+    color: var(--matana-blue);
+    font-weight: 700;
+}
+
+.navbar-user-copy {
+    display: flex;
+    flex-direction: column;
+    max-width: 180px;
+    line-height: 1.15;
+}
+
+.navbar-user-copy small {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.7rem;
+}
+
+.navbar-user-copy strong {
+    color: var(--matana-yellow);
+    font-size: 0.85rem;
+}
+
+.navbar-user-copy > span {
+    overflow: hidden;
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .navbar-toggler {
     border-color: rgba(255, 255, 255, 0.55);
 }
@@ -576,6 +629,69 @@ body {
 
 .own-booking:last-child {
     border-bottom: 0;
+}
+
+.room-schedule-list {
+    display: grid;
+    max-height: 460px;
+    gap: 14px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.room-schedule-room {
+    border-top: 1px solid #e7eaf0;
+    padding-top: 10px;
+}
+
+.room-schedule-room h4 {
+    margin-bottom: 8px;
+    color: var(--matana-blue);
+    font-size: 1rem;
+}
+
+.room-schedule-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 8px 0;
+    border-left: 4px solid var(--matana-yellow);
+    border-radius: 6px;
+    background: #f5f7fa;
+    padding: 8px 10px;
+}
+
+.room-schedule-entry.own {
+    border-left-color: var(--matana-blue);
+}
+
+.room-schedule-entry time {
+    flex: 0 0 auto;
+    color: var(--matana-blue);
+    font-weight: 700;
+}
+
+.room-schedule-entry > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.room-schedule-entry small,
+.room-schedule-empty {
+    color: #687480;
+    font-size: 0.82rem;
+}
+
+.cancellation-summary {
+    margin: 12px 0;
+    border-left: 4px solid var(--matana-yellow);
+    background: #fff8e9;
+    padding: 10px 14px;
+}
+
+.cancellation-summary p {
+    margin: 4px 0;
 }
 
 .request-list,

@@ -26,8 +26,47 @@ export function getRoomOperatingHours(date) {
     return { isOpen: false, dayLabel: day === 6 ? "Sabtu" : "Minggu" };
 }
 
+export function isRoomFullyBooked(roomId, date, bookings) {
+    const schedule = getRoomOperatingHours(date);
+    if (!schedule.isOpen) return false;
+
+    const opensAt = getJakartaDateTime(date, schedule.opensAt).getTime();
+    const closesAt = getJakartaDateTime(date, schedule.closesAt).getTime();
+    const intervals = bookings
+        .filter((booking) => (
+            String(booking.room_id) === String(roomId)
+            && ["waiting_assistant", "waiting_kakprodi", "approved"].includes(booking.status)
+        ))
+        .map((booking) => ({
+            start: new Date(booking.starts_at).getTime(),
+            end: new Date(booking.ends_at).getTime()
+        }))
+        .filter((booking) => (
+            Number.isFinite(booking.start)
+            && Number.isFinite(booking.end)
+            && booking.end > opensAt
+            && booking.start < closesAt
+        ))
+        .sort((left, right) => left.start - right.start);
+
+    let bookedUntil = opensAt;
+    for (const interval of intervals) {
+        if (interval.start > bookedUntil) return false;
+        bookedUntil = Math.max(bookedUntil, interval.end);
+        if (bookedUntil >= closesAt) return true;
+    }
+
+    return false;
+}
+
 export function getJakartaDateTime(date, time) {
     return new Date(`${date}T${time}:00+07:00`);
+}
+
+export function getEffectiveRoomStatus(room, date, bookings) {
+    if (room.status !== "available") return room.status;
+    if (!getRoomOperatingHours(date).isOpen) return "closed";
+    return isRoomFullyBooked(room.id, date, bookings) ? "fully_booked" : "available";
 }
 
 export function getJakartaToday() {
